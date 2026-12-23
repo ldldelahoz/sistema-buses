@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid mt-3">
+    <div class="row">
+        <!-- Panel izquierdo - Usuarios online -->
+        <div class="col-md-3 mb-3">
+            <div class="card h-100">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-users"></i> Usuarios Online
+                        <span class="badge bg-light text-dark ms-2" id="online-count">{{ usuarios_online|length }}</span>
+                    </h5>
+                </div>
+                <div class="card-body" style="height: 500px; overflow-y: auto;" id="usuarios-online">
+                    {% for user in usuarios_online %}
+                    <div class="d-flex align-items-center mb-2">
+                        <span class="badge bg-success me-2" style="width: 10px; height: 10px; border-radius: 50%;"></span>
+                        <span>{{ user.username }}</span>
+                        {% if user.is_driver %}
+                            <span class="badge bg-info ms-2">Conductor</span>
+                        {% elif user.is_admin %}
+                            <span class="badge bg-danger ms-2">Admin</span>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                    <p class="text-muted">No hay usuarios online</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- Panel central - Chat -->
+        <div class="col-md-6 mb-3">
+            <div class="card h-100">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="fas fa-comments"></i> Chat General</h5>
+                </div>
+                <div class="card-body" id="chat-mensajes" style="height: 450px; overflow-y: auto; background-color: #f8f9fa;">
+                    {% for msg in mensajes %}
+                    <div class="mb-2 mensaje" data-id="{{ msg.id }}">
+                        <small class="text-muted">{{ msg.fecha.strftime('%H:%M') }}</small>
+                        <strong class="{% if msg.usuario.is_admin %}text-danger{% elif msg.usuario.is_driver %}text-info{% else %}text-primary{% endif %}">
+                            {{ msg.usuario.username }}:
+                        </strong>
+                        <span>{{ msg.mensaje }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="card-footer">
+                    <div class="input-group">
+                        <input type="text" id="mensaje-input" class="form-control" 
+                               placeholder="Escribe tu mensaje..." maxlength="500">
+                        <button class="btn btn-primary" onclick="enviarMensaje()">
+                            <i class="fas fa-paper-plane"></i> Enviar
+                        </button>
+                    </div>
+                    <small class="text-muted">Máx 500 caracteres. Sé respetuoso.</small>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Panel derecho - Información del usuario -->
+        <div class="col-md-3 mb-3">
+            <div class="card h-100">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="fas fa-user"></i> Tu información</h5>
+                </div>
+                <div class="card-body">
+                    <p><strong>Usuario:</strong> {{ current_user.username }}</p>
+                    <p><strong>Rol:</strong> 
+                        {% if current_user.is_driver %}
+                            <span class="badge bg-info">Conductor</span>
+                        {% elif current_user.is_admin %}
+                            <span class="badge bg-danger">Administrador</span>
+                        {% else %}
+                            <span class="badge bg-primary">Usuario</span>
+                        {% endif %}
+                    </p>
+                    <hr>
+                    <h6>Reglas del chat:</h6>
+                    <ul class="small">
+                        <li>✅ Sé respetuoso con todos</li>
+                        <li>✅ No compartas información personal</li>
+                        <li>✅ No hagas spam</li>
+                        <li>✅ Disfruta la conversación</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let ultimoId = {% if mensajes %}{{ mensajes[-1].id }}{% else %}0{% endif %};
+    
+    function cargarNuevosMensajes() {
+        fetch(`/chat/api/mensajes?desde=${ultimoId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.mensajes.length > 0) {
+                    const contenedor = document.getElementById('chat-mensajes');
+                    
+                    data.mensajes.forEach(msg => {
+                        const div = document.createElement('div');
+                        div.className = 'mb-2 mensaje';
+                        div.dataset.id = msg.id;
+                        
+                        let colorClass = '';
+                        if (msg.rol === 'admin') colorClass = 'text-danger';
+                        else if (msg.rol === 'conductor') colorClass = 'text-info';
+                        else colorClass = 'text-primary';
+                        
+                        div.innerHTML = `
+                            <small class="text-muted">${msg.fecha}</small>
+                            <strong class="${colorClass}">${msg.usuario}:</strong>
+                            <span>${msg.mensaje}</span>
+                        `;
+                        
+                        contenedor.appendChild(div);
+                        ultimoId = msg.id;
+                    });
+                    
+                    contenedor.scrollTop = contenedor.scrollHeight;
+                }
+            });
+    }
+    
+    function enviarMensaje() {
+        const input = document.getElementById('mensaje-input');
+        const mensaje = input.value.trim();
+        
+        if (!mensaje) return;
+        
+        fetch('/chat/api/enviar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mensaje: mensaje })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'ok') {
+                input.value = '';
+                cargarNuevosMensajes();
+            } else {
+                alert('Error: ' + data.error);
+            }
+        });
+    }
+    
+    function actualizarUsuariosOnline() {
+        fetch('/chat/api/usuarios-online')
+            .then(response => response.json())
+            .then(data => {
+                const container = document.getElementById('usuarios-online');
+                const countSpan = document.getElementById('online-count');
+                
+                if (countSpan) {
+                    countSpan.innerText = data.usuarios.length;
+                }
+                
+                let html = '';
+                data.usuarios.forEach(user => {
+                    let badge = '';
+                    if (user.rol === 'conductor') badge = '<span class="badge bg-info ms-2">Conductor</span>';
+                    if (user.rol === 'admin') badge = '<span class="badge bg-danger ms-2">Admin</span>';
+                    
+                    html += `
+                        <div class="d-flex align-items-center mb-2">
+                            <span class="badge bg-success me-2" style="width: 10px; height: 10px; border-radius: 50%;"></span>
+                            <span>${user.username}</span>
+                            ${badge}
+                        </div>
+                    `;
+                });
+                
+                container.innerHTML = html || '<p class="text-muted">No hay usuarios online</p>';
+            });
+    }
+    
+    document.getElementById('mensaje-input').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            enviarMensaje();
+        }
+    });
+    
+    setInterval(cargarNuevosMensajes, 2000);
+    setInterval(actualizarUsuariosOnline, 10000);
+</script>
+
+<style>
+    .mensaje {
+        padding: 5px 10px;
+        border-radius: 5px;
+        transition: background-color 0.3s;
+    }
+    .mensaje:hover {
+        background-color: #e9ecef;
+    }
+    #chat-mensajes {
+        scroll-behavior: smooth;
+    }
+</style>
+{% endblock %}

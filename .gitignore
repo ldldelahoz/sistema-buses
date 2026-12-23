@@ -1,0 +1,16 @@
+# Entornos y caché
+venv/
+__pycache__/
+*.pyc
+
+# Configuración sensible
+.env
+
+# Base de datos local
+instance/
+*.db
+*.sqlite
+
+# Sistema / editores
+.DS_Store
+.vscode/

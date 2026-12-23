@@ -1,0 +1,529 @@
+{% extends "base.html" %}
+
+{% block content %}
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap');
+
+    /* Fondo general futurista solo para la portada */
+    body {
+        background-color: #040714 !important;
+        background-image: 
+            radial-gradient(circle at 15% 20%, rgba(0, 195, 255, 0.14), transparent 35%),
+            radial-gradient(circle at 85% 25%, rgba(255, 30, 86, 0.14), transparent 35%),
+            radial-gradient(circle at 50% 90%, rgba(0, 110, 255, 0.12), transparent 40%);
+        color: #e6f1ff;
+        font-family: 'Rajdhani', sans-serif;
+        overflow-x: hidden;
+    }
+
+    /* Barra de navegación estilo cristal oscuro */
+    .navbar {
+        background: rgba(6, 12, 30, 0.85) !important;
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid rgba(0, 212, 255, 0.25);
+        box-shadow: 0 4px 25px rgba(0, 0, 0, 0.5);
+    }
+    .navbar-brand {
+        font-family: 'Orbitron', sans-serif;
+        letter-spacing: 1.5px;
+        color: #00e5ff !important;
+        text-shadow: 0 0 12px rgba(0, 229, 255, 0.6);
+    }
+
+    /* Contenedor a pantalla completa */
+    .futuristic-wrapper {
+        position: relative;
+        width: 100vw;
+        left: 50%;
+        right: 50%;
+        margin-left: -50vw;
+        margin-right: -50vw;
+        min-height: calc(100vh - 60px);
+        padding: 40px 20px 60px;
+        overflow: hidden;
+    }
+
+    /* Canvas de fondo animado */
+    #bg-canvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 0;
+        pointer-events: none;
+    }
+
+    .content-layer {
+        position: relative;
+        z-index: 2;
+        max-width: 1200px;
+        margin: 0 auto;
+    }
+
+    /* Badge superior */
+    .live-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 18px;
+        border-radius: 50px;
+        background: rgba(0, 229, 255, 0.08);
+        border: 1px solid rgba(0, 229, 255, 0.35);
+        color: #00e5ff;
+        font-family: 'Orbitron', sans-serif;
+        font-size: 0.78rem;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        box-shadow: 0 0 20px rgba(0, 229, 255, 0.15);
+    }
+    .pulse-dot {
+        width: 9px;
+        height: 9px;
+        background: #00ff88;
+        border-radius: 50%;
+        box-shadow: 0 0 10px #00ff88, 0 0 20px #00ff88;
+        animation: pulseGlow 1.6s infinite;
+    }
+    @keyframes pulseGlow {
+        0%, 100% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(1.4); opacity: 0.6; }
+    }
+
+    /* Título principal */
+    .hero-title {
+        font-family: 'Orbitron', sans-serif;
+        font-weight: 900;
+        font-size: clamp(2rem, 4.5vw, 3.4rem);
+        letter-spacing: 2px;
+        line-height: 1.15;
+        background: linear-gradient(90deg, #ffffff 0%, #00e5ff 50%, #7b8cff 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        filter: drop-shadow(0 0 25px rgba(0, 229, 255, 0.35));
+        margin-top: 22px;
+        margin-bottom: 14px;
+        text-transform: uppercase;
+    }
+
+    .hero-subtitle {
+        font-size: 1.25rem;
+        color: #9fb3d1;
+        max-width: 720px;
+        margin: 0 auto 45px;
+        font-weight: 500;
+        letter-spacing: 0.5px;
+    }
+
+    /* Tarjetas de empresas */
+    .company-card {
+        position: relative;
+        background: rgba(11, 19, 42, 0.72);
+        backdrop-filter: blur(14px);
+        border-radius: 20px;
+        padding: 34px 28px;
+        height: 100%;
+        transition: all 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+
+    /* Costa Azul (Neón Cian/Azul) */
+    .card-costa {
+        border: 1px solid rgba(0, 195, 255, 0.35);
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55), inset 0 0 25px rgba(0, 195, 255, 0.07);
+    }
+    .card-costa:hover {
+        transform: translateY(-8px);
+        border-color: #00e5ff;
+        box-shadow: 0 15px 45px rgba(0, 229, 255, 0.28), inset 0 0 35px rgba(0, 229, 255, 0.15);
+    }
+    .card-costa .glow-line {
+        background: linear-gradient(90deg, transparent, #00e5ff, #0066ff, transparent);
+    }
+    .card-costa .icon-circle {
+        background: radial-gradient(circle, rgba(0, 229, 255, 0.22), rgba(0, 102, 255, 0.05));
+        border: 2px solid rgba(0, 229, 255, 0.6);
+        color: #00e5ff;
+        box-shadow: 0 0 25px rgba(0, 229, 255, 0.4);
+    }
+    .card-costa .btn-launch {
+        background: linear-gradient(135deg, #00c6ff, #0052cc);
+        box-shadow: 0 0 20px rgba(0, 198, 255, 0.45);
+    }
+
+    /* Colombia Caribe (Neón Rojo/Magenta) */
+    .card-caribe {
+        border: 1px solid rgba(255, 42, 95, 0.35);
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55), inset 0 0 25px rgba(255, 42, 95, 0.07);
+    }
+    .card-caribe:hover {
+        transform: translateY(-8px);
+        border-color: #ff2a5f;
+        box-shadow: 0 15px 45px rgba(255, 42, 95, 0.28), inset 0 0 35px rgba(255, 42, 95, 0.15);
+    }
+    .card-caribe .glow-line {
+        background: linear-gradient(90deg, transparent, #ff2a5f, #ff6b00, transparent);
+    }
+    .card-caribe .icon-circle {
+        background: radial-gradient(circle, rgba(255, 42, 95, 0.22), rgba(255, 107, 0, 0.05));
+        border: 2px solid rgba(255, 60, 110, 0.6);
+        color: #ff4d79;
+        box-shadow: 0 0 25px rgba(255, 42, 95, 0.4);
+    }
+    .card-caribe .btn-launch {
+        background: linear-gradient(135deg, #ff2a5f, #b8002e);
+        box-shadow: 0 0 20px rgba(255, 42, 95, 0.45);
+    }
+
+    .glow-line {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 3px;
+    }
+
+    .icon-circle {
+        width: 92px;
+        height: 92px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2.6rem;
+        margin: 0 auto 20px;
+        transition: transform 0.3s ease;
+    }
+    .company-card:hover .icon-circle {
+        transform: scale(1.08);
+    }
+
+    .company-name {
+        font-family: 'Orbitron', sans-serif;
+        font-weight: 700;
+        font-size: 1.55rem;
+        letter-spacing: 1px;
+        color: #ffffff;
+        margin-bottom: 6px;
+    }
+
+    .route-tag {
+        display: inline-block;
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        padding: 4px 12px;
+        border-radius: 6px;
+        margin-bottom: 16px;
+        background: rgba(255, 255, 255, 0.07);
+        color: #cbd5e1;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .company-desc {
+        color: #9fb3d1;
+        font-size: 1rem;
+        margin-bottom: 22px;
+    }
+
+    /* Mini telemetría */
+    .telemetry-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-bottom: 26px;
+    }
+    .telemetry-box {
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 10px;
+        padding: 8px 6px;
+        text-align: center;
+    }
+    .telemetry-box .val {
+        font-family: 'Orbitron', sans-serif;
+        font-weight: 700;
+        font-size: 1rem;
+        color: #fff;
+        display: block;
+    }
+    .telemetry-box .lbl {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.8px;
+        color: #7e95b5;
+    }
+
+    .btn-launch {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        width: 100%;
+        padding: 14px 20px;
+        border-radius: 12px;
+        color: #ffffff !important;
+        font-family: 'Orbitron', sans-serif;
+        font-size: 0.88rem;
+        font-weight: 700;
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+        text-decoration: none;
+        border: none;
+        transition: all 0.25s ease;
+    }
+    .btn-launch:hover {
+        transform: scale(1.02);
+        filter: brightness(1.12);
+        color: #fff !important;
+    }
+
+    /* Tarjetas de características inferiores */
+    .feature-card {
+        background: rgba(12, 21, 46, 0.55);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 14px;
+        padding: 20px 18px;
+        text-align: center;
+        transition: border-color 0.25s, transform 0.25s;
+    }
+    .feature-card:hover {
+        border-color: rgba(0, 229, 255, 0.45);
+        transform: translateY(-4px);
+    }
+    .feature-card i {
+        font-size: 1.6rem;
+        color: #00e5ff;
+        margin-bottom: 10px;
+        text-shadow: 0 0 12px rgba(0, 229, 255, 0.5);
+    }
+    .feature-card h6 {
+        font-family: 'Orbitron', sans-serif;
+        font-size: 0.82rem;
+        letter-spacing: 1px;
+        color: #e2f1ff;
+        margin-bottom: 6px;
+        text-transform: uppercase;
+    }
+    .feature-card p {
+        font-size: 0.88rem;
+        color: #8ea4c4;
+        margin: 0;
+    }
+</style>
+
+<div class="futuristic-wrapper">
+    <canvas id="bg-canvas"></canvas>
+
+    <div class="content-layer">
+        <!-- Encabezado Hero -->
+        <div class="text-center">
+            <div class="live-badge">
+                <span class="pulse-dot"></span>
+                Telemetría GPS en vivo · Barranquilla ↔ Puerto Colombia
+            </div>
+
+            <h1 class="hero-title">
+                Sistema de Seguimiento de Buses
+            </h1>
+
+            <p class="hero-subtitle">
+                Plataforma inteligente de monitoreo satelital, solicitud de parada en tiempo real y comunicación directa entre pasajeros y conductores.
+            </p>
+        </div>
+
+        <!-- Selector de Empresas -->
+        <div class="row justify-content-center g-4">
+            <!-- Costa Azul -->
+            <div class="col-lg-6">
+                <div class="company-card card-costa">
+                    <div class="glow-line"></div>
+                    <div class="text-center">
+                        <div class="icon-circle">
+                            <i class="fas fa-bus"></i>
+                        </div>
+                        <h3 class="company-name">Costa Azul</h3>
+                        <span class="route-tag">Ruta Vía al Mar · 21 km</span>
+                        <p class="company-desc">
+                            Recorrido rápido por la Autopista Paralela al Mar conectando Barranquilla con Puerto Colombia.
+                        </p>
+
+                        <div class="telemetry-row">
+                            <div class="telemetry-box">
+                                <span class="val">GPS</span>
+                                <span class="lbl">En Vivo</span>
+                            </div>
+                            <div class="telemetry-box">
+                                <span class="val">20</span>
+                                <span class="lbl">Unidades</span>
+                            </div>
+                            <div class="telemetry-box">
+                                <span class="val">28 min</span>
+                                <span class="lbl">Estimado</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        {% if current_user.is_authenticated %}
+                            <a href="{{ url_for('mapa', empresa='Costa Azul') }}" class="btn-launch">
+                                <i class="fas fa-satellite-dish"></i> Abrir Monitor en Vivo
+                            </a>
+                        {% else %}
+                            <a href="{{ url_for('auth.login') }}" class="btn-launch">
+                                <i class="fas fa-lock"></i> Iniciar Sesión para Ver
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Colombia Caribe -->
+            <div class="col-lg-6">
+                <div class="company-card card-caribe">
+                    <div class="glow-line"></div>
+                    <div class="text-center">
+                        <div class="icon-circle">
+                            <i class="fas fa-bus"></i>
+                        </div>
+                        <h3 class="company-name">Colombia Caribe</h3>
+                        <span class="route-tag">Ruta Vía Universidades · 21 km</span>
+                        <p class="company-desc">
+                            Ruta panorámica por el Corredor Universitario, Pradomar, Salgar y el Malecón de Puerto Colombia.
+                        </p>
+
+                        <div class="telemetry-row">
+                            <div class="telemetry-box">
+                                <span class="val">GPS</span>
+                                <span class="lbl">En Vivo</span>
+                            </div>
+                            <div class="telemetry-box">
+                                <span class="val">20</span>
+                                <span class="lbl">Unidades</span>
+                            </div>
+                            <div class="telemetry-box">
+                                <span class="val">35 min</span>
+                                <span class="lbl">Estimado</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        {% if current_user.is_authenticated %}
+                            <a href="{{ url_for('mapa', empresa='Colombia Caribe') }}" class="btn-launch">
+                                <i class="fas fa-satellite-dish"></i> Abrir Monitor en Vivo
+                            </a>
+                        {% else %}
+                            <a href="{{ url_for('auth.login') }}" class="btn-launch">
+                                <i class="fas fa-lock"></i> Iniciar Sesión para Ver
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Características del sistema -->
+        <div class="row g-3 mt-5">
+            <div class="col-6 col-md-3">
+                <div class="feature-card">
+                    <i class="fas fa-satellite"></i>
+                    <h6>Telemetría GPS</h6>
+                    <p>Posición y velocidad actualizadas cada segundo.</p>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="feature-card">
+                    <i class="fas fa-hand-paper"></i>
+                    <h6>Pedir Parada</h6>
+                    <p>Solicita parada desde el mapa y avisa al conductor.</p>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="feature-card">
+                    <i class="fas fa-comments"></i>
+                    <h6>Chat de Ruta</h6>
+                    <p>Comunicación directa entre pasajeros y chofer.</p>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="feature-card">
+                    <i class="fas fa-shield-alt"></i>
+                    <h6>Botón de Pánico</h6>
+                    <p>Alertas prioritarias conectadas con administración.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Fondo animado tipo red neuronal / radar tecnológico
+    (function() {
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height, particles = [];
+
+        function resize() {
+            width = canvas.width = canvas.offsetWidth;
+            height = canvas.height = canvas.offsetHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        const count = Math.min(65, Math.floor(width / 22));
+        for (let i = 0; i < count; i++) {
+            particles.push({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                vx: (Math.random() - 0.5) * 0.45,
+                vy: (Math.random() - 0.5) * 0.45,
+                r: Math.random() * 1.8 + 0.8,
+                color: Math.random() > 0.3 ? '0, 229, 255' : '255, 42, 95'
+            });
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+
+            for (let i = 0; i < particles.length; i++) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+
+                if (p.x < 0 || p.x > width) p.vx *= -1;
+                if (p.y < 0 || p.y > height) p.vy *= -1;
+
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(${p.color}, 0.75)`;
+                ctx.fill();
+
+                // Conectar partículas cercanas
+                for (let j = i + 1; j < particles.length; j++) {
+                    const p2 = particles[j];
+                    const dx = p.x - p2.x;
+                    const dy = p.y - p2.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    if (dist < 140) {
+                        ctx.beginPath();
+                        ctx.moveTo(p.x, p.y);
+                        ctx.lineTo(p2.x, p2.y);
+                        ctx.strokeStyle = `rgba(0, 229, 255, ${0.14 * (1 - dist / 140)})`;
+                        ctx.lineWidth = 0.8;
+                        ctx.stroke();
+                    }
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+        animate();
+    })();
+</script>
+{% endblock %}

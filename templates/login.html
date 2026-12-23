@@ -1,0 +1,339 @@
+{% extends "base.html" %}
+
+{% block container_class %}container-fluid p-0{% endblock %}
+
+{% block content %}
+<style>
+    .login-wrapper {
+        min-height: calc(100vh - 64px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 30px 15px;
+        position: relative;
+    }
+
+    .login-terminal {
+        width: 100%;
+        max-width: 920px;
+        background: rgba(10, 17, 38, 0.82);
+        backdrop-filter: blur(16px);
+        border: 1px solid rgba(0, 229, 255, 0.3);
+        border-radius: 22px;
+        box-shadow: 0 0 50px rgba(0, 229, 255, 0.12), 0 20px 60px rgba(0, 0, 0, 0.65);
+        overflow: hidden;
+        display: grid;
+        grid-template-columns: 1fr 1.1fr;
+    }
+
+    /* Panel izquierdo de telemetría */
+    .terminal-info {
+        padding: 40px 34px;
+        background: linear-gradient(160deg, rgba(0, 195, 255, 0.12), rgba(0, 40, 120, 0.08));
+        border-right: 1px solid rgba(0, 229, 255, 0.18);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        position: relative;
+    }
+    .terminal-info::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: repeating-linear-gradient(
+            to bottom,
+            transparent 0px,
+            transparent 3px,
+            rgba(0, 229, 255, 0.025) 4px
+        );
+        pointer-events: none;
+    }
+
+    .terminal-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        border-radius: 50px;
+        background: rgba(0, 229, 255, 0.1);
+        border: 1px solid rgba(0, 229, 255, 0.4);
+        color: #00e5ff;
+        font-family: 'Orbitron', sans-serif;
+        font-size: 0.7rem;
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+        width: fit-content;
+        margin-bottom: 22px;
+    }
+    .status-dot {
+        width: 8px; height: 8px; border-radius: 50%;
+        background: #00ff88;
+        box-shadow: 0 0 10px #00ff88;
+        animation: pulseDot 1.6s infinite;
+    }
+    @keyframes pulseDot {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.5; transform: scale(1.35); }
+    }
+
+    .terminal-title {
+        font-family: 'Orbitron', sans-serif;
+        font-weight: 900;
+        font-size: 1.85rem;
+        line-height: 1.2;
+        background: linear-gradient(90deg, #ffffff, #00e5ff);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin-bottom: 14px;
+    }
+    .terminal-desc {
+        color: #9fb3d1;
+        font-size: 1rem;
+        margin-bottom: 28px;
+    }
+
+    .telemetry-list {
+        display: grid;
+        gap: 12px;
+    }
+    .telemetry-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 14px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 12px;
+    }
+    .telemetry-item i {
+        color: #00e5ff;
+        font-size: 1.1rem;
+        width: 24px;
+        text-align: center;
+    }
+    .telemetry-item span {
+        font-size: 0.92rem;
+        color: #cbd5e1;
+        font-weight: 600;
+        letter-spacing: 0.4px;
+    }
+
+    /* Panel derecho del formulario */
+    .terminal-form {
+        padding: 44px 38px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+
+    .form-header-icon {
+        width: 68px;
+        height: 68px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(0, 229, 255, 0.25), rgba(0, 102, 255, 0.05));
+        border: 2px solid rgba(0, 229, 255, 0.6);
+        color: #00e5ff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.7rem;
+        margin-bottom: 18px;
+        box-shadow: 0 0 24px rgba(0, 229, 255, 0.35);
+    }
+
+    .form-title {
+        font-family: 'Orbitron', sans-serif;
+        font-weight: 700;
+        font-size: 1.4rem;
+        letter-spacing: 1px;
+        color: #fff;
+        margin-bottom: 6px;
+    }
+    .form-subtitle {
+        color: #8ea4c4;
+        font-size: 0.95rem;
+        margin-bottom: 26px;
+    }
+
+    .input-group-cyber {
+        position: relative;
+        margin-bottom: 18px;
+    }
+    .input-group-cyber label {
+        display: block;
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: #8ea4c4;
+        margin-bottom: 6px;
+        font-weight: 600;
+    }
+    .input-group-cyber .icon {
+        position: absolute;
+        left: 14px;
+        bottom: 13px;
+        color: #00e5ff;
+        font-size: 1rem;
+        pointer-events: none;
+    }
+    .input-group-cyber input {
+        width: 100%;
+        padding: 12px 14px 12px 42px;
+        background: rgba(4, 7, 20, 0.82);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 10px;
+        color: #fff;
+        font-size: 1rem;
+        transition: all 0.25s ease;
+    }
+    .input-group-cyber input:focus {
+        outline: none;
+        border-color: #00e5ff;
+        box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.18);
+        background: rgba(4, 7, 20, 0.98);
+    }
+    .input-group-cyber input::placeholder {
+        color: #5b7191;
+    }
+
+    .btn-cyber-login {
+        width: 100%;
+        padding: 14px;
+        margin-top: 6px;
+        border: none;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #00c6ff, #0052cc);
+        color: #fff;
+        font-family: 'Orbitron', sans-serif;
+        font-weight: 700;
+        font-size: 0.92rem;
+        letter-spacing: 1.6px;
+        text-transform: uppercase;
+        box-shadow: 0 0 24px rgba(0, 198, 255, 0.45);
+        transition: transform 0.2s, filter 0.2s;
+        cursor: pointer;
+    }
+    .btn-cyber-login:hover {
+        transform: translateY(-2px) scale(1.01);
+        filter: brightness(1.12);
+    }
+    .btn-cyber-login:active {
+        transform: scale(0.99);
+    }
+
+    .login-links {
+        margin-top: 22px;
+        text-align: center;
+        font-size: 0.95rem;
+    }
+    .login-links a {
+        color: #00e5ff;
+        text-decoration: none;
+        font-weight: 600;
+        transition: color 0.2s, text-shadow 0.2s;
+    }
+    .login-links a:hover {
+        color: #fff;
+        text-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
+    }
+
+    .remember-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 4px 0 14px;
+        color: #9fb3d1;
+        font-size: 0.92rem;
+    }
+    .remember-row input[type="checkbox"] {
+        accent-color: #00e5ff;
+        width: 16px;
+        height: 16px;
+    }
+
+    @media (max-width: 860px) {
+        .login-terminal {
+            grid-template-columns: 1fr;
+        }
+        .terminal-info {
+            border-right: none;
+            border-bottom: 1px solid rgba(0, 229, 255, 0.18);
+            padding: 28px 24px;
+        }
+        .terminal-form {
+            padding: 30px 24px;
+        }
+    }
+</style>
+
+<div class="login-wrapper">
+    <div class="login-terminal">
+        <!-- Panel izquierdo -->
+        <div class="terminal-info">
+            <div>
+                <div class="terminal-badge">
+                    <span class="status-dot"></span>
+                    Acceso Seguro · Red Activa
+                </div>
+                <h2 class="terminal-title">Centro de Control de Flota</h2>
+                <p class="terminal-desc">
+                    Autentícate para monitorear buses en tiempo real, gestionar solicitudes de parada y alertas de seguridad.
+                </p>
+            </div>
+
+            <div class="telemetry-list">
+                <div class="telemetry-item">
+                    <i class="fas fa-satellite-dish"></i>
+                    <span>Telemetría GPS en vivo · Barranquilla ↔ Puerto Colombia</span>
+                </div>
+                <div class="telemetry-item">
+                    <i class="fas fa-shield-alt"></i>
+                    <span>Control de sesión único por dispositivo</span>
+                </div>
+                <div class="telemetry-item">
+                    <i class="fas fa-lock"></i>
+                    <span>Canal cifrado SSL/TLS · Datos protegidos</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel derecho: Formulario -->
+        <div class="terminal-form">
+            <div class="form-header-icon">
+                <i class="fas fa-fingerprint"></i>
+            </div>
+            <div class="form-title">Iniciar Sesión</div>
+            <div class="form-subtitle">Ingresa tus credenciales de operador o pasajero</div>
+
+            <form method="POST" onsubmit="this.querySelector('button[type=submit]').innerHTML='<i class=\'fas fa-spinner fa-spin\'></i> Verificando...';">
+                <div class="input-group-cyber">
+                    <label for="email">Correo o usuario</label>
+                    <i class="fas fa-user icon"></i>
+                    <input type="text" id="email" name="email" required placeholder="admin@buses.com o usuario" autocomplete="username">
+                </div>
+
+                <div class="input-group-cyber">
+                    <label for="password">Contraseña</label>
+                    <i class="fas fa-key icon"></i>
+                    <input type="password" id="password" name="password" required placeholder="••••••••" autocomplete="current-password">
+                </div>
+
+                <div class="remember-row">
+                    <input type="checkbox" id="remember" name="remember">
+                    <label for="remember" class="mb-0">Mantener sesión activa en este dispositivo</label>
+                </div>
+
+                <button type="submit" class="btn-cyber-login">
+                    <i class="fas fa-sign-in-alt"></i> Ingresar al Sistema
+                </button>
+            </form>
+
+            <div class="login-links">
+                <a href="{{ url_for('auth.register') }}">¿No tienes cuenta? Solicitar registro</a>
+                <span class="text-muted mx-2">|</span>
+                <a href="{{ url_for('auth.reset_password_request') }}">¿Olvidaste tu contraseña?</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

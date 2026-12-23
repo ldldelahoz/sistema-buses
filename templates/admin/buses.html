@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center">
+        <h2>Gestión de Buses</h2>
+        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#busModal" onclick="nuevoBus()">
+            + Nuevo Bus
+        </button>
+    </div>
+    
+    <div class="card mt-4">
+        <div class="card-body">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Placa</th>
+                        <th>Empresa</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for bus in buses %}
+                    <tr data-bus-id="{{ bus.id }}">
+                        <td>{{ bus.bus_id }}</td>
+                        <td>{{ bus.placa }}</td>
+                        <td>{{ bus.empresa }}</td>
+                        <td>
+                            {% if bus.activo %}
+                                <span class="badge bg-success">Activo</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Inactivo</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <button class="btn btn-sm btn-primary editar-bus-btn" data-id="{{ bus.id }}">
+                                <i class="fas fa-edit"></i> Editar
+                            </button>
+                            <a href="{{ url_for('admin.eliminar_bus', bus_id=bus.id) }}" 
+                               class="btn btn-sm btn-danger" 
+                               onclick="return confirm('¿Eliminar el bus {{ bus.bus_id }}?')">
+                                <i class="fas fa-trash"></i> Eliminar
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para crear/editar buses -->
+<div class="modal fade" id="busModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">Nuevo Bus</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('admin.guardar_bus') }}" method="POST">
+                <div class="modal-body">
+                    <input type="hidden" name="id" id="bus_id">
+                    
+                    <div class="mb-3">
+                        <label for="placa" class="form-label">Placa *</label>
+                        <input type="text" class="form-control" id="placa" name="placa" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="empresa" class="form-label">Empresa *</label>
+                        <select class="form-control" id="empresa" name="empresa" required>
+                            <option value="">Seleccione...</option>
+                            <option value="Costa Azul">Costa Azul</option>
+                            <option value="Colombia Caribe">Colombia Caribe</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="ruta_id" class="form-label">Ruta</label>
+                        <select class="form-control" id="ruta_id" name="ruta_id">
+                            <option value="">Sin ruta asignada</option>
+                            {% for ruta in rutas %}
+                            <option value="{{ ruta.id }}" data-empresa="{{ ruta.empresa }}">
+                                {{ ruta.nombre }} ({{ ruta.empresa }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <small class="text-muted">Selecciona la ruta que recorrerá este bus</small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="conductor" class="form-label">Conductor</label>
+                        <input type="text" class="form-control" id="conductor" name="conductor" placeholder="Nombre del conductor">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="conductor_telefono" class="form-label">Teléfono</label>
+                        <input type="text" class="form-control" id="conductor_telefono" name="conductor_telefono" placeholder="3001234567">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="capacidad" class="form-label">Capacidad (pasajeros)</label>
+                        <input type="number" class="form-control" id="capacidad" name="capacidad" value="40" min="1" max="100">
+                    </div>
+                    
+                    <div class="mb-3 form-check">
+                        <input type="checkbox" class="form-check-input" id="activo" name="activo" checked>
+                        <label class="form-check-label" for="activo">Bus activo</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar Bus</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function nuevoBus() {
+    document.getElementById('modalTitle').textContent = 'Nuevo Bus';
+    document.getElementById('bus_id').value = '';
+    document.getElementById('placa').value = '';
+    document.getElementById('empresa').value = '';
+    document.getElementById('ruta_id').value = '';
+    document.getElementById('conductor').value = '';
+    document.getElementById('conductor_telefono').value = '';
+    document.getElementById('capacidad').value = '40';
+    document.getElementById('activo').checked = true;
+    filtrarRutasPorEmpresa();
+}
+
+// Función para editar bus (se asigna mediante evento)
+function editarBus(id) {
+    fetch('/api/buses')
+        .then(response => response.json())
+        .then(data => {
+            const bus = data.buses.find(b => b.id == id);
+            if (bus) {
+                document.getElementById('modalTitle').textContent = 'Editar Bus';
+                document.getElementById('bus_id').value = bus.id;
+                document.getElementById('placa').value = bus.placa;
+                document.getElementById('empresa').value = bus.empresa;
+                document.getElementById('conductor').value = bus.conductor || '';
+                document.getElementById('conductor_telefono').value = bus.conductor_telefono || '';
+                document.getElementById('capacidad').value = bus.capacidad || 40;
+                document.getElementById('activo').checked = bus.activo;
+                
+                filtrarRutasPorEmpresa(bus.ruta_id || '');
+                
+                new bootstrap.Modal(document.getElementById('busModal')).show();
+            } else {
+                alert('No se encontró el bus');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error al cargar los datos del bus');
+        });
+}
+
+function filtrarRutasPorEmpresa(rutaSeleccionada) {
+    const empresa = document.getElementById('empresa').value;
+    const selectRuta = document.getElementById('ruta_id');
+    const opciones = selectRuta.options;
+    
+    for (let i = 0; i < opciones.length; i++) {
+        const option = opciones[i];
+        if (option.value === '') continue;
+        const optionEmpresa = option.getAttribute('data-empresa');
+        if (optionEmpresa === empresa) {
+            option.style.display = '';
+            option.disabled = false;
+        } else {
+            option.style.display = 'none';
+            option.disabled = true;
+        }
+    }
+    
+    if (rutaSeleccionada) {
+        selectRuta.value = rutaSeleccionada;
+    }
+}
+
+// Asignar eventos a los botones de editar después de cargar la página
+document.addEventListener('DOMContentLoaded', function() {
+    const botonesEditar = document.querySelectorAll('.editar-bus-btn');
+    botonesEditar.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const id = this.getAttribute('data-id');
+            editarBus(id);
+        });
+    });
+    
+    // Filtro de rutas al cambiar empresa
+    document.getElementById('empresa').addEventListener('change', function() {
+        filtrarRutasPorEmpresa();
+    });
+});
+</script>
+{% endblock %}

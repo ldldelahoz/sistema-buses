@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card shadow mt-5">
+            <div class="card-header bg-success text-white">
+                <h4 class="mb-0">Solicitar registro</h4>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Correo electrónico</label>
+                        <input type="email" class="form-control" id="email" name="email" required>
+                    </div>
+                    <p class="text-muted small">Recibirás una invitación por correo cuando el administrador apruebe tu solicitud.</p>
+                    <button type="submit" class="btn btn-success w-100">Solicitar registro</button>
+                </form>
+                <div class="text-center mt-3">
+                    <a href="{{ url_for('auth.login') }}">Volver al inicio de sesión</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

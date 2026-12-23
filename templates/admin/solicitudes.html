@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2><i class="fas fa-hand-paper"></i> Solicitudes de Parada</h2>
+    
+    <div class="card mt-4">
+        <div class="card-header bg-warning">
+            <h5 class="mb-0">Todas las solicitudes</h5>
+        </div>
+        <div class="card-body">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Fecha</th>
+                        <th>Usuario</th>
+                        <th>Bus</th>
+                        <th>Empresa</th>
+                        <th>Ubicación</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for solicitud in solicitudes %}
+                    <tr>
+                        <td>#{{ solicitud.id }}</td>
+                        <td>{{ solicitud.fecha_solicitud.strftime('%d/%m/%Y %H:%M') }}</td>
+                        <td>
+                            {{ solicitud.usuario.username }}<br>
+                            <small>{{ solicitud.usuario.email }}</small>
+                        </td>
+                        <td>
+                            {{ solicitud.bus.bus_id }}<br>
+                            <small>{{ solicitud.bus.placa }}</small>
+                        </td>
+                        <td>{{ solicitud.bus.empresa }}</td>
+                        <td>
+                            <a href="https://www.google.com/maps?q={{ solicitud.latitud }},{{ solicitud.longitud }}" 
+                               target="_blank" class="btn btn-sm btn-info">
+                                <i class="fas fa-map-marker-alt"></i> Ver mapa
+                            </a>
+                        </td>
+                        <td>
+                            {% if solicitud.estado == 'pendiente' %}
+                                <span class="badge bg-warning">Pendiente</span>
+                            {% elif solicitud.estado == 'aceptada' %}
+                                <span class="badge bg-success">Aceptada</span>
+                            {% elif solicitud.estado == 'rechazada' %}
+                                <span class="badge bg-danger">Rechazada</span>
+                            {% elif solicitud.estado == 'completada' %}
+                                <span class="badge bg-info">Completada</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if solicitud.estado == 'pendiente' %}
+                            <a href="{{ url_for('admin.actualizar_solicitud', solicitud_id=solicitud.id, estado='aceptada') }}" 
+                               class="btn btn-sm btn-success">
+                                <i class="fas fa-check"></i> Aceptar
+                            </a>
+                            <a href="{{ url_for('admin.actualizar_solicitud', solicitud_id=solicitud.id, estado='rechazada') }}" 
+                               class="btn btn-sm btn-danger">
+                                <i class="fas fa-times"></i> Rechazar
+                            </a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center">No hay solicitudes</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

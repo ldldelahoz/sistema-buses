@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2><i class="fas fa-cog"></i> Panel de Administración</h2>
+    
+    <div class="row mt-4">
+        <div class="col-md-3 mb-3">
+            <div class="card text-white bg-primary">
+                <div class="card-body">
+                    <h5 class="card-title">Usuarios Activos</h5>
+                    <p class="card-text display-4">{{ stats.usuarios_activos }}</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3 mb-3">
+            <div class="card text-white bg-warning">
+                <div class="card-body">
+                    <h5 class="card-title">Pendientes</h5>
+                    <p class="card-text display-4">{{ stats.usuarios_pendientes }}</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3 mb-3">
+            <div class="card text-white bg-success">
+                <div class="card-body">
+                    <h5 class="card-title">Buses Activos</h5>
+                    <p class="card-text display-4">{{ stats.buses_activos }}</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3 mb-3">
+            <div class="card text-white bg-info">
+                <div class="card-body">
+                    <h5 class="card-title">Solicitudes</h5>
+                    <p class="card-text display-4">{{ stats.solicitudes_pendientes }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Acciones rápidas</h5>
+                </div>
+                <div class="card-body">
+                    <a href="{{ url_for('admin.usuarios') }}" class="btn btn-primary w-100 mb-2">
+                        <i class="fas fa-users"></i> Gestionar Usuarios
+                    </a>
+                    <a href="{{ url_for('admin.buses') }}" class="btn btn-success w-100 mb-2">
+                        <i class="fas fa-bus"></i> Gestionar Buses
+                    </a>
+                    <a href="{{ url_for('admin.rutas') }}" class="btn btn-info w-100 mb-2">
+                        <i class="fas fa-road"></i> Gestionar Rutas
+                    </a>
+                    <a href="{{ url_for('admin.solicitudes') }}" class="btn btn-warning w-100">
+                        <i class="fas fa-hand-paper"></i> Ver Solicitudes
+                    </a>
+                    <a href="{{ url_for('admin.ver_alertas_panico') }}" class="btn btn-danger w-100 mb-2">
+                        <i class="fas fa-exclamation-triangle"></i> Alertas de Pánico
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Información</h5>
+                </div>
+                <div class="card-body">
+                    <p><strong>Total rutas:</strong> {{ stats.rutas }}</p>
+                    <p><strong>Total buses:</strong> {{ stats.buses_activos }}</p>
+                    <p><strong>Solicitudes pendientes:</strong> {{ stats.solicitudes_pendientes }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

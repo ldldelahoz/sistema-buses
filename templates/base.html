@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Buses</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --cyber-bg: #040714;
+            --cyber-card: rgba(11, 19, 42, 0.82);
+            --cyber-border: rgba(0, 229, 255, 0.25);
+            --cyber-cyan: #00e5ff;
+            --cyber-red: #ff2a5f;
+            --cyber-green: #00ff88;
+            --cyber-text: #e6f1ff;
+            --cyber-muted: #8ea4c4;
+        }
+
+        body {
+            padding-top: 64px;
+            background-color: var(--cyber-bg);
+            background-image:
+                radial-gradient(circle at 15% 15%, rgba(0, 195, 255, 0.12), transparent 35%),
+                radial-gradient(circle at 85% 20%, rgba(255, 30, 86, 0.12), transparent 35%),
+                radial-gradient(circle at 50% 90%, rgba(0, 110, 255, 0.10), transparent 40%);
+            background-attachment: fixed;
+            color: var(--cyber-text);
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 1.05rem;
+            min-height: 100vh;
+        }
+
+        /* Textos auxiliares */
+        .text-muted {
+            color: var(--cyber-muted) !important;
+        }
+        .text-dark {
+            color: #0b132a !important;
+        }
+
+        /* Navbar */
+        .navbar {
+            background: rgba(6, 12, 30, 0.9) !important;
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(0, 212, 255, 0.25);
+            box-shadow: 0 4px 25px rgba(0, 0, 0, 0.5);
+        }
+        .navbar-brand {
+            font-family: 'Orbitron', sans-serif;
+            letter-spacing: 1.5px;
+            color: var(--cyber-cyan) !important;
+            text-shadow: 0 0 12px rgba(0, 229, 255, 0.55);
+        }
+        .navbar .nav-link {
+            color: #cbd5e1 !important;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            transition: color 0.2s, text-shadow 0.2s;
+        }
+        .navbar .nav-link:hover {
+            color: var(--cyber-cyan) !important;
+            text-shadow: 0 0 10px rgba(0, 229, 255, 0.5);
+        }
+
+        /* Tarjetas glassmorphism */
+        .card {
+            background: var(--cyber-card);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--cyber-border);
+            border-radius: 16px;
+            color: var(--cyber-text);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+        }
+        .card-header {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.88rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            border-radius: 16px 16px 0 0 !important;
+        }
+        .card-body {
+            color: var(--cyber-text);
+        }
+
+        /* Fondos de cabeceras y tarjetas Bootstrap adaptados */
+        .bg-primary {
+            background: linear-gradient(90deg, #00c6ff, #0052cc) !important;
+            color: #ffffff !important;
+        }
+        .bg-warning {
+            background: linear-gradient(90deg, #ffb703, #fb8500) !important;
+            color: #111827 !important;
+        }
+        .bg-warning .text-white,
+        .bg-warning.text-white {
+            color: #111827 !important;
+        }
+        .bg-success {
+            background: linear-gradient(90deg, #00d285, #008f5d) !important;
+            color: #ffffff !important;
+        }
+        .bg-danger {
+            background: linear-gradient(90deg, #ff2a5f, #b8002e) !important;
+            color: #ffffff !important;
+        }
+        .bg-info {
+            background: linear-gradient(90deg, #00b894, #0984e3) !important;
+            color: #ffffff !important;
+        }
+        .bg-secondary {
+            background: rgba(108, 117, 125, 0.45) !important;
+            color: #e6f1ff !important;
+        }
+
+        /* Botones */
+        .btn-primary {
+            background: linear-gradient(135deg, #00c6ff, #0052cc);
+            border: none;
+            color: #ffffff !important;
+            font-weight: 600;
+        }
+        .btn-warning {
+            background: linear-gradient(135deg, #ffb703, #fb8500);
+            border: none;
+            color: #111827 !important;
+            font-weight: 700;
+        }
+        .btn-success {
+            background: linear-gradient(135deg, #00d285, #008f5d);
+            border: none;
+            color: #ffffff !important;
+            font-weight: 600;
+        }
+        .btn-danger {
+            background: linear-gradient(135deg, #ff2a5f, #b8002e);
+            border: none;
+            color: #ffffff !important;
+            font-weight: 600;
+        }
+        .btn-info {
+            background: linear-gradient(135deg, #00b894, #0984e3);
+            border: none;
+            color: #ffffff !important;
+            font-weight: 600;
+        }
+        .btn-secondary {
+            background: rgba(108, 117, 125, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #e6f1ff !important;
+            font-weight: 600;
+        }
+        .btn-light {
+            background: #e6f1ff;
+            border: none;
+            color: #0b132a !important;
+            font-weight: 600;
+        }
+        .btn-primary:hover,
+        .btn-warning:hover,
+        .btn-success:hover,
+        .btn-danger:hover,
+        .btn-info:hover,
+        .btn-secondary:hover {
+            filter: brightness(1.12);
+        }
+
+        /* Badges */
+        .badge.bg-success {
+            background: rgba(0, 255, 136, 0.16) !important;
+            color: #00ff88 !important;
+            border: 1px solid rgba(0, 255, 136, 0.45);
+        }
+        .badge.bg-warning {
+            background: rgba(255, 183, 3, 0.18) !important;
+            color: #ffd166 !important;
+            border: 1px solid rgba(255, 183, 3, 0.5);
+        }
+        .badge.bg-danger {
+            background: rgba(255, 42, 95, 0.18) !important;
+            color: #ff6b8b !important;
+            border: 1px solid rgba(255, 42, 95, 0.5);
+        }
+        .badge.bg-info {
+            background: rgba(0, 229, 255, 0.16) !important;
+            color: #6ee7ff !important;
+            border: 1px solid rgba(0, 229, 255, 0.45);
+        }
+        .badge.bg-primary {
+            background: rgba(0, 198, 255, 0.18) !important;
+            color: #6ee7ff !important;
+            border: 1px solid rgba(0, 198, 255, 0.5);
+        }
+        .badge.bg-secondary {
+            background: rgba(148, 163, 184, 0.18) !important;
+            color: #cbd5e1 !important;
+            border: 1px solid rgba(148, 163, 184, 0.4);
+        }
+
+        /* Listas */
+        .list-group-item {
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--cyber-text) !important;
+            border-color: rgba(255, 255, 255, 0.08);
+        }
+        .list-group-item small {
+            color: var(--cyber-muted) !important;
+        }
+        .list-group-item-action:hover {
+            background: rgba(0, 229, 255, 0.1);
+            color: #ffffff !important;
+        }
+
+        /* Tablas oscuras con contraste total en filas alternas */
+        .table {
+            color: var(--cyber-text) !important;
+            --bs-table-color: #e6f1ff;
+            --bs-table-bg: transparent;
+            --bs-table-striped-color: #e6f1ff;
+            --bs-table-striped-bg: rgba(255, 255, 255, 0.04);
+            --bs-table-active-color: #ffffff;
+            --bs-table-active-bg: rgba(0, 229, 255, 0.12);
+            --bs-table-hover-color: #ffffff;
+            --bs-table-hover-bg: rgba(0, 229, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.08);
+        }
+        .table > :not(caption) > * > * {
+            background-color: var(--bs-table-bg);
+            color: var(--bs-table-color) !important;
+            border-bottom-color: rgba(255, 255, 255, 0.08);
+            box-shadow: none;
+        }
+        .table-striped > tbody > tr:nth-of-type(odd) > * {
+            --bs-table-accent-bg: rgba(255, 255, 255, 0.04);
+            color: var(--bs-table-striped-color) !important;
+        }
+        .table tbody td,
+        .table tbody td strong,
+        .table tbody td small,
+        .table tbody td span {
+            color: var(--cyber-text) !important;
+        }
+        .table thead th {
+            color: var(--cyber-cyan) !important;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.76rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            border-bottom: 1px solid rgba(0, 229, 255, 0.3);
+        }
+        .table td, .table th {
+            border-color: rgba(255, 255, 255, 0.08);
+        }
+
+        /* Formularios */
+        .form-control, .form-select {
+            background: rgba(4, 7, 20, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #ffffff !important;
+            border-radius: 10px;
+        }
+        .form-control:focus, .form-select:focus {
+            background: rgba(4, 7, 20, 0.96);
+            color: #ffffff !important;
+            border-color: var(--cyber-cyan);
+            box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.2);
+        }
+        .form-control::placeholder {
+            color: #6c82a3;
+        }
+        .form-select option {
+            background-color: #0b132a;
+            color: #e6f1ff;
+        }
+        .form-label {
+            color: #cbd5e1;
+            font-weight: 600;
+        }
+        .form-check-label {
+            color: #cbd5e1;
+        }
+
+        /* Modales */
+        .modal-content {
+            background: rgba(9, 16, 36, 0.97);
+            border: 1px solid var(--cyber-border);
+            color: var(--cyber-text);
+            border-radius: 16px;
+        }
+        .modal-header, .modal-footer {
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+        .btn-close {
+            filter: invert(1);
+        }
+
+        /* Alertas */
+        .alert-info {
+            background: rgba(0, 229, 255, 0.12);
+            border-color: rgba(0, 229, 255, 0.35);
+            color: #bdf4ff;
+        }
+        .alert-success {
+            background: rgba(0, 255, 136, 0.12);
+            border-color: rgba(0, 255, 136, 0.35);
+            color: #b7ffdc;
+        }
+        .alert-warning {
+            background: rgba(255, 183, 3, 0.14);
+            border-color: rgba(255, 183, 3, 0.4);
+            color: #ffe8a3;
+        }
+        .alert-danger {
+            background: rgba(255, 42, 95, 0.14);
+            border-color: rgba(255, 42, 95, 0.4);
+            color: #ffc2d1;
+        }
+
+        /* Tipografía de títulos */
+        h1, h2, h3, h4, h5 {
+            letter-spacing: 0.5px;
+        }
+        .display-4, h2 {
+            font-family: 'Orbitron', sans-serif;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark fixed-top">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-bus"></i> Sistema de Buses
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    {% if current_user.is_authenticated %}
+                        {% if current_user.is_driver %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('driver.panel') }}">
+                                <i class="fas fa-tachometer-alt"></i> Mi Panel
+                            </a>
+                        </li>
+                        {% endif %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('chat.index') }}">
+                                <i class="fas fa-comments"></i> Chat
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <span class="nav-link text-white">
+                                <i class="fas fa-user-astronaut"></i> {{ current_user.username }}
+                            </span>
+                        </li>
+                        {% if current_user.is_admin %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('admin.index') }}">
+                                <i class="fas fa-cog"></i> Admin
+                            </a>
+                        </li>
+                        {% endif %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('auth.logout') }}">
+                                <i class="fas fa-sign-out-alt"></i> Salir
+                            </a>
+                        </li>
+                    {% else %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('auth.login') }}">
+                                <i class="fas fa-sign-in-alt"></i> Iniciar Sesión
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('auth.register') }}">
+                                <i class="fas fa-user-plus"></i> Registrarse
+                            </a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="{% block container_class %}container{% endblock %}">
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <div class="flash-messages mt-3">
+                    {% for message in messages %}
+                        <div class="alert alert-info alert-dismissible fade show" role="alert">
+                            <i class="fas fa-info-circle"></i> {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    {% if current_user.is_authenticated and current_user.is_admin %}
+    <script>
+        let ultimoIdAlerta = 0;
+
+        function verificarNuevasAlertas() {
+            fetch('/admin/api/alertas-panico/nuevas?ultimo_id=' + ultimoIdAlerta)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.length > 0) {
+                        data.forEach(alerta => {
+                            mostrarNotificacion(alerta);
+                            if (alerta.id > ultimoIdAlerta) ultimoIdAlerta = alerta.id;
+                        });
+                    }
+                })
+                .catch(error => console.error('Error al verificar alertas:', error));
+        }
+
+        function mostrarNotificacion(alerta) {
+            let toastContainer = document.getElementById('toast-container-panico');
+            if (!toastContainer) {
+                toastContainer = document.createElement('div');
+                toastContainer.id = 'toast-container-panico';
+                toastContainer.style.position = 'fixed';
+                toastContainer.style.bottom = '20px';
+                toastContainer.style.right = '20px';
+                toastContainer.style.zIndex = '9999';
+                toastContainer.style.maxWidth = '350px';
+                document.body.appendChild(toastContainer);
+            }
+
+            const toast = document.createElement('div');
+            toast.className = 'toast align-items-center text-white bg-danger border-0';
+            toast.setAttribute('role', 'alert');
+            toast.setAttribute('aria-live', 'assertive');
+            toast.setAttribute('aria-atomic', 'true');
+            toast.style.marginBottom = '10px';
+            toast.innerHTML = `
+                <div class="d-flex">
+                    <div class="toast-body">
+                        <strong>🚨 ¡ALERTA DE PÁNICO!</strong><br>
+                        Conductor: ${alerta.conductor}<br>
+                        Bus: ${alerta.bus}<br>
+                        Hora: ${alerta.fecha}<br>
+                        <a href="/admin/alertas-panico" class="btn btn-sm btn-light mt-2">Ver y atender</a>
+                        <a href="https://www.google.com/maps?q=${alerta.lat},${alerta.lng}" target="_blank" class="btn btn-sm btn-light mt-2 ms-1">Ver mapa</a>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                </div>
+            `;
+            toastContainer.appendChild(toast);
+
+            const bsToast = new bootstrap.Toast(toast, { autohide: false });
+            bsToast.show();
+
+            const audio = new Audio('https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3');
+            audio.play().catch(() => console.log("El navegador bloqueó la reproducción automática del sonido."));
+        }
+
+        setInterval(verificarNuevasAlertas, 10000);
+        verificarNuevasAlertas();
+    </script>
+    {% endif %}
+</body>
+</html>

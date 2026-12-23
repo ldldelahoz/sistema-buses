@@ -1,0 +1,770 @@
+{% extends "base.html" %}
+
+{% block container_class %}container-fluid p-0{% endblock %}
+
+{% block content %}
+{% set nombre_ruta = bus.ruta_asignada.nombre if bus.ruta_asignada else 'Sin ruta asignada' %}
+{% if '↔' in nombre_ruta %}
+    {% set partes = nombre_ruta.split('↔') %}
+    {% set origen = partes[0]|trim %}
+    {% set destino = partes[1]|trim %}
+{% else %}
+    {% set origen = nombre_ruta %}
+    {% set destino = '' %}
+{% endif %}
+{% set dir_actual = bus.direccion if bus.direccion is not none else 0 %}
+{% if dir_actual == 1 and destino %}
+    {% set sentido_inicial = destino ~ ' → ' ~ origen %}
+{% elif destino %}
+    {% set sentido_inicial = origen ~ ' → ' ~ destino %}
+{% else %}
+    {% set sentido_inicial = nombre_ruta %}
+{% endif %}
+
+<style>
+    /* Botón de pánico: dentro del mapa, abajo a la izquierda */
+    .panic-button-container {
+        position: absolute;
+        bottom: 24px;
+        left: 24px;
+        z-index: 999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+    }
+    .panic-button {
+        width: 88px;
+        height: 88px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 30% 30%, #ff4d6d, #b8002e);
+        color: #ffffff;
+        border: 4px solid #ffffff;
+        box-shadow: 0 6px 25px rgba(220, 53, 69, 0.75), 0 0 0 6px rgba(220, 53, 69, 0.25);
+        font-size: 34px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        animation: panicPulse 2s infinite;
+        user-select: none;
+    }
+    .panic-button .panic-label {
+        font-family: 'Orbitron', sans-serif;
+        font-size: 0.58rem;
+        font-weight: 900;
+        letter-spacing: 1px;
+        margin-top: 2px;
+        text-transform: uppercase;
+    }
+    .panic-button:hover {
+        transform: scale(1.08);
+        background: radial-gradient(circle at 30% 30%, #ff6b88, #d9043d);
+        box-shadow: 0 8px 30px rgba(255, 42, 95, 0.95), 0 0 0 8px rgba(255, 42, 95, 0.35);
+    }
+    .panic-button.sending {
+        animation: none;
+        background: #6c757d;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+    }
+    @keyframes panicPulse {
+        0% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.85), 0 0 0 0 rgba(220, 53, 69, 0.4); }
+        70% { box-shadow: 0 0 0 18px rgba(220, 53, 69, 0), 0 0 0 30px rgba(220, 53, 69, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0), 0 0 0 0 rgba(220, 53, 69, 0); }
+    }
+
+    .panic-modal {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.65);
+        backdrop-filter: blur(4px);
+        z-index: 10000;
+        justify-content: center;
+        align-items: center;
+    }
+    .panic-modal-content {
+        background-color: #0b132a;
+        border: 1px solid rgba(255, 42, 95, 0.6);
+        box-shadow: 0 0 40px rgba(255, 42, 95, 0.35);
+        color: #e6f1ff;
+        padding: 30px;
+        border-radius: 16px;
+        max-width: 420px;
+        width: 90%;
+        text-align: center;
+    }
+    .panic-modal-content h3 {
+        color: #ff4d6d;
+        font-family: 'Orbitron', sans-serif;
+    }
+    .panic-modal-buttons {
+        display: flex;
+        gap: 12px;
+        margin-top: 22px;
+    }
+    .btn-confirm-panic {
+        background: linear-gradient(135deg, #ff2a5f, #b8002e);
+        color: white;
+        flex: 1;
+        padding: 12px;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 700;
+        font-family: 'Orbitron', sans-serif;
+        letter-spacing: 1px;
+    }
+    .btn-cancel-panic {
+        background-color: #4b5563;
+        color: white;
+        flex: 1;
+        padding: 12px;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 700;
+    }
+
+    .chat-card {
+        margin-top: 15px;
+    }
+    .mensaje-chat {
+        padding: 4px 8px;
+        border-radius: 12px;
+        background-color: rgba(255, 255, 255, 0.06);
+        margin-bottom: 4px;
+        word-break: break-word;
+        color: #e6f1ff;
+        font-size: 0.85rem;
+    }
+
+    .driver-sidebar {
+        background: rgba(6, 12, 30, 0.92) !important;
+        backdrop-filter: blur(14px);
+        height: calc(100vh - 64px);
+        overflow-y: auto;
+        padding: 15px;
+        border-right: 1px solid rgba(0, 229, 255, 0.25);
+    }
+    .driver-sidebar::-webkit-scrollbar {
+        width: 6px;
+    }
+    .driver-sidebar::-webkit-scrollbar-thumb {
+        background: rgba(0, 229, 255, 0.35);
+        border-radius: 10px;
+    }
+
+    .sentido-box {
+        background: rgba(0, 229, 255, 0.08);
+        border: 1px solid rgba(0, 229, 255, 0.4);
+        border-radius: 12px;
+        padding: 12px;
+        margin-bottom: 15px;
+    }
+    .sentido-box .label {
+        font-family: 'Orbitron', sans-serif;
+        font-size: 0.7rem;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        color: #00e5ff;
+        margin-bottom: 6px;
+        display: block;
+    }
+    .sentido-texto {
+        font-family: 'Orbitron', sans-serif;
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: #ffffff;
+        line-height: 1.3;
+    }
+    .sentido-badge {
+        display: inline-block;
+        margin-top: 8px;
+        padding: 3px 10px;
+        border-radius: 20px;
+        font-size: 0.72rem;
+        font-family: 'Orbitron', sans-serif;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+    }
+    .sentido-ida {
+        background: rgba(0, 255, 136, 0.15);
+        color: #00ff88;
+        border: 1px solid rgba(0, 255, 136, 0.5);
+    }
+    .sentido-vuelta {
+        background: rgba(255, 183, 3, 0.18);
+        color: #ffd166;
+        border: 1px solid rgba(255, 183, 3, 0.55);
+    }
+
+    .map-sentido-badge {
+        position: absolute;
+        top: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 999;
+        background: rgba(6, 12, 30, 0.9);
+        border: 1px solid rgba(0, 229, 255, 0.45);
+        color: #e6f1ff;
+        padding: 8px 16px;
+        border-radius: 30px;
+        font-family: 'Orbitron', sans-serif;
+        font-size: 0.78rem;
+        letter-spacing: 0.8px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        pointer-events: none;
+        white-space: nowrap;
+    }
+
+    .map-wrapper {
+        position: relative;
+        height: calc(100vh - 64px);
+        min-width: 0;
+        overflow: hidden;
+    }
+    #driver-map {
+        height: 100%;
+        width: 100%;
+    }
+</style>
+
+<!-- Modal de pánico -->
+<div class="panic-modal" id="panicModal">
+    <div class="panic-modal-content">
+        <i class="fas fa-exclamation-triangle fa-3x" style="color:#ff2a5f; margin-bottom:15px;"></i>
+        <h3>¿Activar alerta de pánico?</h3>
+        <p>Se enviará una alerta INMEDIATA al administrador con tu ubicación actual.</p>
+        <p><strong>Usa solo en caso de emergencia real.</strong></p>
+        <div class="panic-modal-buttons">
+            <button class="btn-cancel-panic" onclick="cerrarModalPanico()">Cancelar</button>
+            <button class="btn-confirm-panic" onclick="enviarAlertaPanico()">Sí, activar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Datos ocultos para el JS -->
+<div id="driver-data"
+     data-ruta-id="{{ ruta_id if ruta_id is not none else 0 }}"
+     data-bus-id="{{ bus.id }}"
+     data-direccion="{{ dir_actual }}"
+     data-ruta-nombre="{{ nombre_ruta }}"
+     style="display: none;"></div>
+
+<div class="container-fluid p-0">
+    <div class="row g-0 flex-nowrap">
+        <!-- Panel lateral -->
+        <div class="col-md-3 col-4 driver-sidebar">
+            <div class="card mb-3">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="fas fa-bus"></i> Mi Bus</h5>
+                </div>
+                <div class="card-body">
+                    <p><strong>ID:</strong> {{ bus.bus_id }}</p>
+                    <p><strong>Placa:</strong> {{ bus.placa }}</p>
+                    <p><strong>Empresa:</strong> {{ bus.empresa }}</p>
+                    <p><strong>Conductor:</strong> {{ bus.conductor or 'No asignado' }}</p>
+                </div>
+            </div>
+
+            <!-- Indicador de sentido de ruta -->
+            <div class="sentido-box" id="sentido-ruta-box">
+                <span class="label"><i class="fas fa-route"></i> Sentido de la ruta</span>
+                <div class="sentido-texto" id="sentido-ruta-texto">{{ sentido_inicial }}</div>
+                <span id="sentido-ruta-badge" class="sentido-badge {% if dir_actual == 1 %}sentido-vuelta{% else %}sentido-ida{% endif %}">
+                    {% if dir_actual == 1 %}VUELTA{% else %}IDA{% endif %}
+                </span>
+            </div>
+
+            <button class="btn btn-warning btn-sm w-100 mb-3" onclick="invertirRuta()">
+                <i class="fas fa-exchange-alt"></i> Invertir ruta
+            </button>
+
+            <div class="card mb-3">
+                <div class="card-header bg-warning">
+                    <h6 class="mb-0"><i class="fas fa-hand-paper"></i> Solicitudes Pendientes</h6>
+                </div>
+                <div class="card-body" id="solicitudes-container">
+                    {% if solicitudes %}
+                        {% for sol in solicitudes %}
+                        <div class="card mb-2" style="border-left: 4px solid #ffc107;">
+                            <div class="card-body p-2">
+                                <p class="mb-1"><strong>Usuario:</strong> {{ sol.usuario.username }}<br>
+                                <strong>Hora:</strong> {{ sol.fecha_solicitud.strftime('%H:%M:%S') }}</p>
+
+                                <div class="d-flex justify-content-between align-items-center mt-1">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-info ver-mapa-solicitud-btn"
+                                            data-lat="{{ sol.latitud }}"
+                                            data-lng="{{ sol.longitud }}"
+                                            data-usuario="{{ sol.usuario.username }}"
+                                            data-hora="{{ sol.fecha_solicitud.strftime('%H:%M:%S') }}">
+                                        <i class="fas fa-map-marker-alt"></i> Ver en mapa
+                                    </button>
+                                </div>
+
+                                <div class="d-flex justify-content-between mt-2">
+                                    <a href="{{ url_for('driver.responder_solicitud', solicitud_id=sol.id, estado='aceptada') }}" class="btn btn-sm btn-success">Aceptar</a>
+                                    <a href="{{ url_for('driver.responder_solicitud', solicitud_id=sol.id, estado='rechazada') }}" class="btn btn-sm btn-danger">Rechazar</a>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted mb-0">No hay solicitudes pendientes.</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if historial %}
+            <div class="card mb-3">
+                <div class="card-header bg-secondary text-white">
+                    <h6 class="mb-0">Últimas atendidas</h6>
+                </div>
+                <div class="card-body p-2">
+                    <ul class="list-unstyled small mb-0">
+                        {% for sol in historial %}
+                        <li>#{{ sol.id }} - {{ sol.usuario.username }} - {{ sol.estado }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="card chat-card">
+                <div class="card-header" style="background: linear-gradient(90deg, #00b894, #0984e3); color: white;">
+                    <h6 class="mb-0"><i class="fas fa-comments"></i> Chat de mi ruta</h6>
+                </div>
+                <div class="card-body p-2">
+                    <div id="chat-conductor-mensajes" style="height: 180px; overflow-y: auto; background: rgba(4,7,20,0.75); padding: 5px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.08);">
+                        <div class="text-center text-muted small py-3">Cargando mensajes...</div>
+                    </div>
+                    <div class="input-group input-group-sm mt-2">
+                        <input type="text" id="chat-conductor-input" class="form-control" placeholder="Escribe un mensaje...">
+                        <button class="btn btn-sm btn-info" onclick="enviarMensajeConductor()"><i class="fas fa-paper-plane"></i></button>
+                    </div>
+                    <div class="mt-2 small text-muted">
+                        <i class="fas fa-users"></i> <span id="chat-conductor-usuarios">0</span> usuarios en esta ruta
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mapa -->
+        <div class="col-md-9 col-8 p-0 map-wrapper">
+            <div class="map-sentido-badge" id="map-sentido-badge">
+                <i class="fas fa-route" style="color:#00e5ff"></i>
+                <span id="map-sentido-texto">{{ sentido_inicial }}</span>
+            </div>
+
+            <!-- Botón de pánico dentro del mapa, abajo a la izquierda -->
+            <div class="panic-button-container">
+                <div class="panic-button" onclick="mostrarModalPanico()" id="panicBtn" title="Activar alerta de pánico">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <span class="panic-label">PÁNICO</span>
+                </div>
+            </div>
+
+            <div id="driver-map"></div>
+        </div>
+    </div>
+</div>
+
+<script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&callback=initDriverMap" async defer></script>
+<script>
+    var driverData = document.getElementById('driver-data');
+    var rutaId = parseInt(driverData.getAttribute('data-ruta-id'));
+    if (isNaN(rutaId)) rutaId = 0;
+    var busId = parseInt(driverData.getAttribute('data-bus-id'));
+    if (isNaN(busId)) busId = 0;
+    var direccionActual = parseInt(driverData.getAttribute('data-direccion')) || 0;
+    var rutaNombreRaw = driverData.getAttribute('data-ruta-nombre') || 'Sin ruta';
+
+    var map;
+    var markers = [];
+    var polilineas = [];
+    var markerSolicitud = null;
+    var infoSolicitud = null;
+    var pendingSolicitud = null;
+    var empresa = "{{ empresa }}";
+    var miBusId = "{{ bus.bus_id }}";
+    var updateInterval;
+    var solicitudesInterval;
+    var lastChatId = 0;
+    var chatConductorInterval = null;
+    var ubicacionInterval = null;
+    var ubicacionActual = null;
+    var enviandoPanico = false;
+    var ultimaCantidadSolicitudes = -1;
+
+    function formatearSentidoRuta(dir) {
+        if (rutaNombreRaw.includes('↔')) {
+            var partes = rutaNombreRaw.split('↔');
+            var origen = partes[0].trim();
+            var destino = partes[1].trim();
+            if (dir === 1) {
+                return destino + ' → ' + origen;
+            }
+            return origen + ' → ' + destino;
+        }
+        return rutaNombreRaw + (dir === 1 ? ' (Vuelta)' : ' (Ida)');
+    }
+
+    function actualizarUISentido(dir) {
+        var texto = formatearSentidoRuta(dir);
+        var textoSidebar = document.getElementById('sentido-ruta-texto');
+        var badge = document.getElementById('sentido-ruta-badge');
+        var textoMapa = document.getElementById('map-sentido-texto');
+
+        if (textoSidebar) textoSidebar.innerText = texto;
+        if (textoMapa) textoMapa.innerText = texto;
+        if (badge) {
+            badge.innerText = dir === 1 ? 'VUELTA' : 'IDA';
+            badge.className = 'sentido-badge ' + (dir === 1 ? 'sentido-vuelta' : 'sentido-ida');
+        }
+    }
+
+    if (navigator.geolocation) {
+        navigator.geolocation.watchPosition(
+            function(p) { ubicacionActual = { lat: p.coords.latitude, lng: p.coords.longitude }; },
+            function(e) { console.log('GPS error', e); },
+            { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 }
+        );
+    }
+
+    function mostrarModalPanico() { if (!enviandoPanico) document.getElementById('panicModal').style.display = 'flex'; }
+    function cerrarModalPanico() { document.getElementById('panicModal').style.display = 'none'; }
+    function enviarAlertaPanico() {
+        cerrarModalPanico();
+        const btn = document.getElementById('panicBtn');
+        btn.classList.add('sending');
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        enviandoPanico = true;
+        fetch('/driver/api/panico', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ latitud: ubicacionActual?.lat, longitud: ubicacionActual?.lng })
+        })
+        .then(r => r.json())
+        .then(data => { alert(data.mensaje || 'Alerta enviada'); })
+        .catch(e => alert('Error al enviar alerta'))
+        .finally(() => {
+            setTimeout(() => {
+                btn.classList.remove('sending');
+                btn.innerHTML = '<i class="fas fa-exclamation-triangle"></i><span class="panic-label">PÁNICO</span>';
+                enviandoPanico = false;
+            }, 2000);
+        });
+    }
+
+    function initDriverMap() {
+        var center = { lat: 10.9878, lng: -74.7889 };
+        map = new google.maps.Map(document.getElementById('driver-map'), { zoom: 12, center: center });
+
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(function(pos) {
+                new google.maps.Marker({
+                    position: { lat: pos.coords.latitude, lng: pos.coords.longitude },
+                    map: map,
+                    title: 'Tu ubicación',
+                    icon: { url: 'https://maps.google.com/mapfiles/ms/icons/green-dot.png', scaledSize: new google.maps.Size(40,40) }
+                });
+            });
+        }
+
+        cargarRutasConductor();
+        cargarBusesConductor();
+        updateInterval = setInterval(cargarBusesConductor, 5000);
+        iniciarActualizacionSolicitudes();
+        iniciarEnvioUbicacion();
+        if (rutaId) iniciarChatConductor();
+        actualizarUISentido(direccionActual);
+
+        // Si se hizo clic en "Ver en mapa" antes de que cargara el mapa
+        if (pendingSolicitud) {
+            var p = pendingSolicitud;
+            pendingSolicitud = null;
+            verSolicitudEnMapa(p.lat, p.lng, p.usuario, p.hora);
+        }
+    }
+
+    function iniciarEnvioUbicacion() {
+        ubicacionInterval = setInterval(function() {
+            if (ubicacionActual) {
+                fetch('/api/actualizar-ubicacion', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        bus_id: miBusId,
+                        lat: ubicacionActual.lat,
+                        lng: ubicacionActual.lng,
+                        velocidad: 30
+                    })
+                }).catch(() => {});
+            }
+        }, 3000);
+    }
+
+    function cargarRutasConductor() {
+        fetch(`/api/rutas?empresa=${encodeURIComponent(empresa)}`)
+            .then(r => r.json())
+            .then(data => {
+                polilineas.forEach(l => l.setMap(null));
+                polilineas = [];
+                data.rutas.forEach(ruta => {
+                    if (ruta.puntos && ruta.puntos.length > 1) {
+                        var path = ruta.puntos.map(p => ({ lat: p.lat, lng: p.lng }));
+                        var polyline = new google.maps.Polyline({
+                            path: path,
+                            strokeColor: ruta.color,
+                            strokeOpacity: 0.65,
+                            strokeWeight: 4,
+                            map: map
+                        });
+                        polilineas.push(polyline);
+                    }
+                });
+            });
+    }
+
+    function cargarBusesConductor() {
+        fetch(`/api/buses?empresa=${encodeURIComponent(empresa)}`)
+            .then(r => r.json())
+            .then(data => {
+                markers.forEach(m => m.setMap(null));
+                markers = [];
+                data.buses.forEach(bus => {
+                    var icon = {
+                        url: bus.empresa === 'Costa Azul'
+                            ? 'https://maps.google.com/mapfiles/ms/icons/blue-dot.png'
+                            : 'https://maps.google.com/mapfiles/ms/icons/red-dot.png',
+                        scaledSize: new google.maps.Size(40,40)
+                    };
+                    if (bus.bus_id === miBusId) {
+                        icon = {
+                            url: bus.empresa === 'Costa Azul'
+                                ? 'https://maps.google.com/mapfiles/ms/icons/blue-pushpin.png'
+                                : 'https://maps.google.com/mapfiles/ms/icons/red-pushpin.png',
+                            scaledSize: new google.maps.Size(50,50)
+                        };
+                    }
+                    var marker = new google.maps.Marker({
+                        position: { lat: bus.lat, lng: bus.lng },
+                        map: map,
+                        title: `Bus ${bus.bus_id}`,
+                        icon: icon
+                    });
+                    markers.push(marker);
+
+                    if (bus.bus_id === miBusId && typeof bus.direccion !== 'undefined') {
+                        if (bus.direccion !== direccionActual) {
+                            direccionActual = bus.direccion;
+                            actualizarUISentido(direccionActual);
+                        }
+                    }
+                });
+            });
+    }
+
+    function verSolicitudEnMapa(lat, lng, usuario, hora) {
+        if (!map) {
+            pendingSolicitud = { lat, lng, usuario, hora };
+            alert('El mapa aún está cargando. La ubicación se mostrará en un momento.');
+            return;
+        }
+
+        if (markerSolicitud) {
+            markerSolicitud.setMap(null);
+            markerSolicitud = null;
+        }
+        if (infoSolicitud) {
+            infoSolicitud.close();
+            infoSolicitud = null;
+        }
+
+        var pos = { lat: lat, lng: lng };
+
+        markerSolicitud = new google.maps.Marker({
+            position: pos,
+            map: map,
+            title: 'Solicitud de parada - ' + (usuario || 'Usuario'),
+            icon: {
+                url: 'https://maps.google.com/mapfiles/ms/icons/yellow-dot.png',
+                scaledSize: new google.maps.Size(48, 48)
+            },
+            animation: google.maps.Animation.DROP
+        });
+
+        infoSolicitud = new google.maps.InfoWindow({
+            content: `
+                <div style="color:#111827; background:#ffffff; padding:8px; min-width:190px;">
+                    <strong>Solicitud de parada</strong><br>
+                    Usuario: ${usuario || 'Usuario'}<br>
+                    Hora: ${hora || ''}<br>
+                    Ubicación: ${lat.toFixed(5)}, ${lng.toFixed(5)}
+                </div>
+            `
+        });
+
+        infoSolicitud.open(map, markerSolicitud);
+        map.panTo(pos);
+        map.setZoom(16);
+    }
+
+    function actualizarSolicitudes() {
+        if (!busId) return;
+
+        fetch(`/api/conductor/solicitudes?bus_id=${busId}`)
+            .then(r => r.json())
+            .then(data => {
+                const sols = data.solicitudes || [];
+                const cont = document.getElementById('solicitudes-container');
+
+                if (ultimaCantidadSolicitudes !== -1 && sols.length > ultimaCantidadSolicitudes) {
+                    try {
+                        const audio = new Audio('https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3');
+                        audio.play();
+                    } catch (e) {}
+                    alert('🔔 Nueva solicitud de parada');
+                }
+                ultimaCantidadSolicitudes = sols.length;
+
+                if (sols.length === 0) {
+                    cont.innerHTML = '<p class="text-muted mb-0">No hay solicitudes pendientes.</p>';
+                    return;
+                }
+
+                let html = '';
+                sols.forEach(sol => {
+                    const usuarioSafe = String(sol.usuario || 'Usuario').replace(/"/g, '&quot;');
+                    const horaSafe = String(sol.fecha || '').replace(/"/g, '&quot;');
+                    html += `
+                    <div class="card mb-2" style="border-left: 4px solid #ffc107;">
+                      <div class="card-body p-2">
+                        <p class="mb-1"><strong>Usuario:</strong> ${sol.usuario}<br>
+                        <strong>Hora:</strong> ${sol.fecha}</p>
+
+                        <div class="d-flex justify-content-between align-items-center mt-1">
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-info ver-mapa-solicitud-btn"
+                                    data-lat="${sol.lat}"
+                                    data-lng="${sol.lng}"
+                                    data-usuario="${usuarioSafe}"
+                                    data-hora="${horaSafe}">
+                                <i class="fas fa-map-marker-alt"></i> Ver en mapa
+                            </button>
+                        </div>
+
+                        <div class="d-flex justify-content-between mt-2">
+                          <a href="/driver/responder/${sol.id}/aceptada" class="btn btn-sm btn-success">Aceptar</a>
+                          <a href="/driver/responder/${sol.id}/rechazada" class="btn btn-sm btn-danger">Rechazar</a>
+                        </div>
+                      </div>
+                    </div>`;
+                });
+                cont.innerHTML = html;
+            })
+            .catch(() => {});
+    }
+
+    function iniciarActualizacionSolicitudes() {
+        actualizarSolicitudes();
+        solicitudesInterval = setInterval(actualizarSolicitudes, 3000);
+    }
+
+    function iniciarChatConductor() {
+        cargarMensajesConductor();
+        chatConductorInterval = setInterval(cargarMensajesConductor, 3000);
+        setInterval(() => {
+            fetch('/chat/api/usuarios-online')
+                .then(r => r.json())
+                .then(data => document.getElementById('chat-conductor-usuarios').innerText = data.usuarios.length);
+        }, 10000);
+    }
+
+    function cargarMensajesConductor() {
+        if (!rutaId) return;
+        fetch(`/chat/ruta/api/mensajes/${rutaId}?desde=${lastChatId}`)
+            .then(r => r.json())
+            .then(data => {
+                if (data.mensajes.length > 0) {
+                    const container = document.getElementById('chat-conductor-mensajes');
+                    data.mensajes.forEach(msg => {
+                        const div = document.createElement('div');
+                        div.className = 'mb-1 mensaje-chat';
+                        let colorClass = msg.rol === 'admin' ? 'text-danger' : (msg.rol === 'conductor' ? 'text-info' : 'text-primary');
+                        div.innerHTML = `<small class="text-muted">${msg.fecha}</small> <strong class="${colorClass}">${msg.usuario}:</strong> <span>${msg.mensaje}</span>`;
+                        container.appendChild(div);
+                        lastChatId = msg.id;
+                    });
+                    container.scrollTop = container.scrollHeight;
+                }
+            });
+    }
+
+    function enviarMensajeConductor() {
+        if (!rutaId) return;
+        const input = document.getElementById('chat-conductor-input');
+        const msg = input.value.trim();
+        if (!msg) return;
+        fetch(`/chat/ruta/api/enviar/${rutaId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mensaje: msg })
+        })
+        .then(r => r.json())
+        .then(() => { input.value = ''; cargarMensajesConductor(); })
+        .catch(e => alert('Error al enviar mensaje'));
+    }
+
+    function invertirRuta() {
+        if (confirm('¿Invertir la dirección de la ruta? El bus cambiará a sentido contrario.')) {
+            fetch('/driver/api/reverse_route', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'ok') {
+                    direccionActual = data.direccion;
+                    actualizarUISentido(direccionActual);
+                    alert('Sentido actualizado:\n' + formatearSentidoRuta(direccionActual));
+                } else {
+                    alert('Error: ' + (data.error || 'No se pudo invertir'));
+                }
+            })
+            .catch(error => alert('Error al conectar con el servidor'));
+        }
+    }
+
+    // Delegación de eventos para "Ver en mapa" (funciona con HTML inicial y actualizado por JS)
+    (function bindSolicitudesEvents() {
+        var cont = document.getElementById('solicitudes-container');
+        if (!cont) return;
+        cont.addEventListener('click', function(e) {
+            var btn = e.target.closest('.ver-mapa-solicitud-btn');
+            if (!btn) return;
+            var lat = parseFloat(btn.dataset.lat);
+            var lng = parseFloat(btn.dataset.lng);
+            var usuario = btn.dataset.usuario || 'Usuario';
+            var hora = btn.dataset.hora || '';
+            if (!isNaN(lat) && !isNaN(lng)) {
+                verSolicitudEnMapa(lat, lng, usuario, hora);
+            }
+        });
+    })();
+
+    window.addEventListener('beforeunload', function() {
+        if (updateInterval) clearInterval(updateInterval);
+        if (solicitudesInterval) clearInterval(solicitudesInterval);
+        if (chatConductorInterval) clearInterval(chatConductorInterval);
+        if (ubicacionInterval) clearInterval(ubicacionInterval);
+    });
+</script>
+{% endblock %}

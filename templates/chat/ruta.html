@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid mt-3">
+    <div class="row">
+        <!-- Panel izquierdo - Info de la ruta y usuarios online -->
+        <div class="col-md-3 mb-3">
+            <div class="card h-100">
+                <div class="card-header" style="background-color: {{ ruta.color }}; color: white;">
+                    <h5 class="mb-0">
+                        <i class="fas fa-road"></i> {{ ruta.nombre }}
+                    </h5>
+                    <small>{{ ruta.empresa }}</small>
+                </div>
+                <div class="card-body">
+                    <p><strong>Descripción:</strong> {{ ruta.descripcion or 'Sin descripción' }}</p>
+                    <p><strong>Paradas:</strong> {{ ruta.puntos|selectattr('es_parada', 'equalto', true)|list|length }}</p>
+                    <hr>
+                    <h6><i class="fas fa-users"></i> Usuarios en esta ruta</h6>
+                    <div id="usuarios-ruta">
+                        {% for user in usuarios_online %}
+                        <div class="d-flex align-items-center mb-2">
+                            <span class="badge bg-success me-2" style="width: 10px; height: 10px; border-radius: 50%;"></span>
+                            <span>{{ user.username }}</span>
+                            {% if user.is_driver %}
+                                <span class="badge bg-info ms-2">Conductor</span>
+                            {% endif %}
+                        </div>
+                        {% else %}
+                        <p class="text-muted">No hay usuarios en esta ruta</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Panel central - Chat de la ruta -->
+        <div class="col-md-6 mb-3">
+            <div class="card h-100">
+                <div class="card-header" style="background-color: {{ ruta.color }}; color: white;">
+                    <h5 class="mb-0"><i class="fas fa-comments"></i> Chat de la Ruta</h5>
+                </div>
+                <div class="card-body" id="chat-mensajes" style="height: 450px; overflow-y: auto; background-color: #f8f9fa;">
+                    {% for msg in mensajes %}
+                    <div class="mb-2 mensaje" data-id="{{ msg.id }}">
+                        <small class="text-muted">{{ msg.fecha.strftime('%H:%M') }}</small>
+                        <strong class="{% if msg.usuario.is_admin %}text-danger{% elif msg.usuario.is_driver %}text-info{% else %}text-primary{% endif %}">
+                            {{ msg.usuario.username }}:
+                        </strong>
+                        <span>{{ msg.mensaje }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="card-footer">
+                    <div class="input-group">
+                        <input type="text" id="mensaje-input" class="form-control" 
+                               placeholder="Escribe un mensaje para los viajeros de esta ruta..." maxlength="500">
+                        <button class="btn" style="background-color: {{ ruta.color }}; color: white;" onclick="enviarMensaje()">
+                            <i class="fas fa-paper-plane"></i> Enviar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Panel derecho - Información adicional -->
+        <div class="col-md-3 mb-3">
+            <div class="card h-100">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="fas fa-info-circle"></i> Sobre este chat</h5>
+                </div>
+                <div class="card-body">
+                    <p>Este chat es exclusivo para personas que viajan en la ruta <strong>{{ ruta.nombre }}</strong>.</p>
+                    <p>Puedes:</p>
+                    <ul>
+                        <li>✅ Preguntar sobre el estado de la ruta</li>
+                        <li>✅ Compartir información con otros pasajeros</li>
+                        <li>✅ Comunicarte con el conductor (si está disponible)</li>
+                    </ul>
+                    <hr>
+                    <p class="small text-muted">
+                        <i class="fas fa-shield-alt"></i> Sé respetuoso. Los mensajes son públicos.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let ultimoId = {% if mensajes %}{{ mensajes[-1].id }}{% else %}0{% endif %};
+    const rutaId = {{ ruta.id }};
+    
+    function cargarNuevosMensajes() {
+        fetch(`/chat/ruta/api/mensajes/${rutaId}?desde=${ultimoId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.mensajes.length > 0) {
+                    const contenedor = document.getElementById('chat-mensajes');
+                    
+                    data.mensajes.forEach(msg => {
+                        const div = document.createElement('div');
+                        div.className = 'mb-2 mensaje';
+                        div.dataset.id = msg.id;
+                        
+                        let colorClass = '';
+                        if (msg.rol === 'admin') colorClass = 'text-danger';
+                        else if (msg.rol === 'conductor') colorClass = 'text-info';
+                        else colorClass = 'text-primary';
+                        
+                        div.innerHTML = `
+                            <small class="text-muted">${msg.fecha}</small>
+                            <strong class="${colorClass}">${msg.usuario}:</strong>
+                            <span>${msg.mensaje}</span>
+                        `;
+                        
+                        contenedor.appendChild(div);
+                        ultimoId = msg.id;
+                    });
+                    
+                    contenedor.scrollTop = contenedor.scrollHeight;
+                }
+            });
+    }
+    
+    function enviarMensaje() {
+        const input = document.getElementById('mensaje-input');
+        const mensaje = input.value.trim();
+        
+        if (!mensaje) return;
+        
+        fetch(`/chat/ruta/api/enviar/${rutaId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mensaje: mensaje })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'ok') {
+                input.value = '';
+                cargarNuevosMensajes();
+            }
+        });
+    }
+    
+    document.getElementById('mensaje-input').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            enviarMensaje();
+        }
+    });
+    
+    setInterval(cargarNuevosMensajes, 2000);
+</script>
+
+<style>
+    .mensaje {
+        padding: 5px 10px;
+        border-radius: 5px;
+        transition: background-color 0.3s;
+    }
+    .mensaje:hover {
+        background-color: #e9ecef;
+    }
+    #chat-mensajes {
+        scroll-behavior: smooth;
+    }
+</style>
+{% endblock %}

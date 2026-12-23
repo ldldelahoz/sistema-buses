@@ -1,0 +1,585 @@
+{% extends "base.html" %}
+
+{% block container_class %}container-fluid p-0{% endblock %}
+
+{% block content %}
+<style>
+    .map-layout {
+        height: calc(100vh - 64px);
+        width: 100%;
+        overflow: hidden;
+    }
+
+    .map-sidebar {
+        height: 100%;
+        overflow-y: auto;
+        background: rgba(6, 12, 30, 0.92);
+        backdrop-filter: blur(14px);
+        border-right: 1px solid rgba(0, 229, 255, 0.25);
+        padding: 20px 16px;
+        color: #e6f1ff;
+    }
+    .map-sidebar::-webkit-scrollbar {
+        width: 6px;
+    }
+    .map-sidebar::-webkit-scrollbar-thumb {
+        background: rgba(0, 229, 255, 0.35);
+        border-radius: 10px;
+    }
+
+    .sidebar-title {
+        font-family: 'Orbitron', sans-serif;
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: #00e5ff;
+        letter-spacing: 1px;
+        margin-bottom: 14px;
+        text-shadow: 0 0 10px rgba(0, 229, 255, 0.4);
+    }
+
+    .cyber-alert {
+        background: rgba(0, 229, 255, 0.1);
+        border: 1px solid rgba(0, 229, 255, 0.35);
+        color: #bdf4ff;
+        border-radius: 12px;
+        padding: 10px 12px;
+        font-size: 0.88rem;
+        margin-bottom: 18px;
+    }
+
+    .section-label {
+        font-family: 'Orbitron', sans-serif;
+        font-size: 0.78rem;
+        letter-spacing: 1.4px;
+        text-transform: uppercase;
+        color: #8ea4c4;
+        margin: 18px 0 10px;
+    }
+
+    /* Tarjetas de buses */
+    .bus-item {
+        display: block;
+        text-decoration: none;
+        background: rgba(11, 19, 42, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-left: 4px solid #00e5ff;
+        border-radius: 12px;
+        padding: 10px 12px;
+        margin-bottom: 8px;
+        color: #e6f1ff;
+        transition: all 0.2s ease;
+    }
+    .bus-item:hover {
+        background: rgba(0, 229, 255, 0.12);
+        border-color: rgba(0, 229, 255, 0.55);
+        transform: translateX(3px);
+        color: #fff;
+    }
+    .bus-item .bus-name {
+        font-weight: 700;
+        font-size: 0.98rem;
+        color: #ffffff;
+    }
+    .bus-item .bus-route {
+        font-size: 0.8rem;
+        color: #9fb3d1;
+        display: block;
+        margin-top: 2px;
+    }
+    .speed-badge {
+        background: rgba(0, 255, 136, 0.15);
+        border: 1px solid rgba(0, 255, 136, 0.5);
+        color: #00ff88;
+        font-family: 'Orbitron', sans-serif;
+        font-size: 0.72rem;
+        padding: 3px 7px;
+        border-radius: 6px;
+        white-space: nowrap;
+    }
+
+    /* Paneles laterales */
+    .cyber-panel {
+        background: rgba(11, 19, 42, 0.88);
+        border: 1px solid rgba(0, 229, 255, 0.25);
+        border-radius: 14px;
+        overflow: hidden;
+        margin-top: 16px;
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.45);
+    }
+    .cyber-panel .panel-head {
+        padding: 9px 12px;
+        font-family: 'Orbitron', sans-serif;
+        font-size: 0.76rem;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        font-weight: 700;
+        color: #fff;
+    }
+    .panel-head-warning {
+        background: linear-gradient(90deg, #ffb703, #fb8500);
+        color: #111 !important;
+    }
+    .panel-head-primary {
+        background: linear-gradient(90deg, #00c6ff, #0052cc);
+    }
+    .panel-head-chat {
+        background: linear-gradient(90deg, #00b894, #0984e3);
+    }
+    .cyber-panel .panel-body {
+        padding: 12px;
+        color: #dbeafe;
+        font-size: 0.9rem;
+    }
+
+    .chat-box {
+        height: 150px;
+        overflow-y: auto;
+        background: rgba(4, 7, 20, 0.75);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        padding: 6px;
+        border-radius: 8px;
+    }
+    .mensaje-chat {
+        padding: 4px 8px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.05);
+        margin-bottom: 4px;
+        word-break: break-word;
+        color: #e6f1ff;
+        font-size: 0.82rem;
+    }
+
+    /* Forzar texto legible dentro del InfoWindow de Google Maps */
+    .gm-style-iw, .gm-style-iw div {
+        color: #111827 !important;
+        font-family: 'Rajdhani', sans-serif;
+    }
+    .gm-style-iw button {
+        color: #fff !important;
+    }
+
+    #map {
+        height: 100%;
+        width: 100%;
+    }
+</style>
+
+<div class="container-fluid p-0">
+    <div class="row g-0 map-layout">
+        <!-- Barra lateral -->
+        <div class="col-lg-3 col-md-4 map-sidebar">
+            <h4 class="sidebar-title">
+                <i class="fas fa-bus"></i> Buses de {{ empresa }}
+            </h4>
+
+            <div class="cyber-alert">
+                <i class="fas fa-info-circle"></i>
+                Haz clic en un bus para solicitar parada, ver su recorrido y chatear.
+            </div>
+
+            <div class="section-label">Buses en ruta</div>
+            <div id="buses-list">
+                <div class="text-center text-info py-2">
+                    <div class="spinner-border spinner-border-sm" role="status"></div>
+                    Cargando buses...
+                </div>
+            </div>
+
+            <!-- Panel de solicitud de parada -->
+            <div id="solicitud-panel" class="cyber-panel d-none">
+                <div class="panel-head panel-head-warning">
+                    <i class="fas fa-hand-paper"></i> Solicitar parada
+                </div>
+                <div class="panel-body">
+                    <p id="bus-seleccionado-info" class="mb-2"></p>
+                    <p class="mb-3"><strong>Tu ubicación:</strong> <span id="ubicacion-usuario" class="text-info"></span></p>
+                    <button class="btn btn-success w-100 mb-2" onclick="enviarSolicitudParada(event)">
+                        <i class="fas fa-check"></i> Confirmar solicitud
+                    </button>
+                    <button class="btn btn-secondary w-100" onclick="cancelarSolicitud()">
+                        Cancelar
+                    </button>
+                </div>
+            </div>
+
+            <!-- Próximas paradas -->
+            <div id="recorrido-panel" class="cyber-panel d-none">
+                <div class="panel-head panel-head-primary">
+                    <i class="fas fa-road"></i> <span id="recorrido-titulo">Recorrido del bus</span>
+                </div>
+                <div class="panel-body p-2">
+                    <div id="proximas-paradas" style="max-height: 150px; overflow-y: auto;">
+                        <div class="text-center text-muted small py-3">
+                            Selecciona un bus para ver su recorrido.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chat de ruta -->
+            <div id="chat-ruta-panel" class="cyber-panel d-none">
+                <div class="panel-head panel-head-chat">
+                    <i class="fas fa-comments"></i> <span id="chat-ruta-nombre">Chat de ruta</span>
+                </div>
+                <div class="panel-body p-2">
+                    <div id="chat-ruta-mensajes" class="chat-box">
+                        <div class="text-center text-muted small py-3">
+                            Selecciona un bus para ver el chat de su ruta.
+                        </div>
+                    </div>
+                    <div class="input-group input-group-sm mt-2">
+                        <input type="text" id="chat-ruta-input" class="form-control" placeholder="Escribe un mensaje..." disabled>
+                        <button class="btn btn-sm btn-info" id="chat-ruta-enviar" disabled>
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                    <div class="mt-2 small text-muted">
+                        <i class="fas fa-users"></i> <span id="chat-ruta-usuarios">0</span> usuarios en esta ruta
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mapa -->
+        <div class="col-lg-9 col-md-8">
+            <div id="map"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de confirmación -->
+<div class="modal fade" id="confirmacionModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-check-circle"></i> Solicitud enviada
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Tu solicitud de parada ha sido enviada al conductor.</p>
+                <p><strong>ID de solicitud:</strong> <span id="solicitud-id"></span></p>
+                <p><strong>Estado:</strong> <span class="badge bg-warning text-dark" id="solicitud-estado">Pendiente</span></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    var map;
+    var markers = [];
+    var polilineas = [];
+    var empresa = "{{ empresa }}";
+    var usuarioLat = null;
+    var usuarioLng = null;
+    var busSeleccionado = null;
+    var updateInterval;
+    var rutasDisponibles = [];
+
+    var chatRutaActual = null;
+    var chatUltimoId = 0;
+    var chatInterval = null;
+
+    function initMap() {
+        var center = { lat: 10.9878, lng: -74.7889 };
+        map = new google.maps.Map(document.getElementById('map'), {
+            zoom: 12,
+            center: center,
+            mapTypeId: google.maps.MapTypeId.ROADMAP
+        });
+
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    usuarioLat = position.coords.latitude;
+                    usuarioLng = position.coords.longitude;
+                    new google.maps.Marker({
+                        position: { lat: usuarioLat, lng: usuarioLng },
+                        map: map,
+                        title: 'Tu ubicación',
+                        icon: {
+                            url: 'https://maps.google.com/mapfiles/ms/icons/blue-dot.png',
+                            scaledSize: new google.maps.Size(30, 30)
+                        }
+                    });
+                }
+            );
+        }
+
+        cargarRutas();
+        cargarBuses();
+        updateInterval = setInterval(cargarBuses, 5000);
+    }
+
+    function cargarRutas() {
+        fetch(`/api/rutas?empresa=${encodeURIComponent(empresa)}`)
+            .then(response => response.json())
+            .then(data => {
+                rutasDisponibles = data.rutas;
+                polilineas.forEach(linea => linea.setMap(null));
+                polilineas = [];
+                data.rutas.forEach(ruta => {
+                    if (ruta.puntos && ruta.puntos.length > 1) {
+                        var path = ruta.puntos.map(p => ({ lat: p.lat, lng: p.lng }));
+                        var polyline = new google.maps.Polyline({
+                            path: path,
+                            strokeColor: ruta.color,
+                            strokeOpacity: 0.85,
+                            strokeWeight: 4,
+                            map: map
+                        });
+                        polilineas.push(polyline);
+                    }
+                });
+            });
+    }
+
+    function cargarBuses() {
+        fetch(`/api/buses?empresa=${encodeURIComponent(empresa)}`)
+            .then(response => response.json())
+            .then(data => {
+                markers.forEach(m => m.setMap(null));
+                markers = [];
+                var busesList = document.getElementById('buses-list');
+                busesList.innerHTML = '';
+
+                data.buses.forEach(bus => {
+                    var colorEmpresa = bus.empresa === 'Costa Azul' ? '#00c6ff' : '#ff2a5f';
+                    var icon = {
+                        url: bus.empresa === 'Costa Azul'
+                            ? 'https://maps.google.com/mapfiles/ms/icons/blue-dot.png'
+                            : 'https://maps.google.com/mapfiles/ms/icons/red-dot.png',
+                        scaledSize: new google.maps.Size(40, 40)
+                    };
+                    var marker = new google.maps.Marker({
+                        position: { lat: bus.lat, lng: bus.lng },
+                        map: map,
+                        title: `Bus ${bus.bus_id}`,
+                        icon: icon
+                    });
+
+                    var infowindow = new google.maps.InfoWindow({
+                        content: `
+                            <div style="padding: 6px; min-width: 210px; color: #111827; background: #ffffff;">
+                                <h6 style="margin: 0 0 6px; font-weight: 700; color: #0b132a;">Bus ${bus.bus_id}</h6>
+                                <p style="margin: 2px 0; font-size: 13px;"><strong>Empresa:</strong> ${bus.empresa}</p>
+                                <p style="margin: 2px 0; font-size: 13px;"><strong>Ruta:</strong> ${bus.ruta_nombre || 'No disponible'}</p>
+                                <p style="margin: 2px 0; font-size: 13px;"><strong>Velocidad:</strong> ${bus.velocidad || 0} km/h</p>
+                                <p style="margin: 2px 0 8px; font-size: 13px;"><strong>Conductor:</strong> ${bus.conductor || 'No disponible'}</p>
+                                <button class="btn btn-warning btn-sm w-100"
+                                        onclick="seleccionarBus(${bus.id}, '${bus.bus_id}', ${bus.lat}, ${bus.lng})">
+                                    <i class="fas fa-hand-paper"></i> Solicitar parada
+                                </button>
+                            </div>
+                        `
+                    });
+
+                    marker.addListener('click', function() {
+                        infowindow.open(map, marker);
+                        seleccionarBus(bus.id, bus.bus_id, bus.lat, bus.lng);
+                    });
+
+                    markers.push(marker);
+
+                    var item = document.createElement('a');
+                    item.href = '#';
+                    item.className = 'bus-item';
+                    item.style.borderLeftColor = colorEmpresa;
+                    item.innerHTML = `
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <span class="bus-name">
+                                    <i class="fas fa-bus" style="color: ${colorEmpresa}"></i> Bus ${bus.bus_id}
+                                </span>
+                                <span class="bus-route">${bus.ruta_nombre || 'Sin ruta'}</span>
+                            </div>
+                            <span class="speed-badge">${bus.velocidad || 0} km/h</span>
+                        </div>
+                    `;
+                    item.onclick = function(e) {
+                        e.preventDefault();
+                        map.setCenter({ lat: bus.lat, lng: bus.lng });
+                        map.setZoom(16);
+                        seleccionarBus(bus.id, bus.bus_id, bus.lat, bus.lng);
+                    };
+                    busesList.appendChild(item);
+                });
+            });
+    }
+
+    function seleccionarBus(id, nombre, lat, lng) {
+        busSeleccionado = { id, nombre, lat, lng };
+        document.getElementById('bus-seleccionado-info').innerHTML =
+            `<strong>Bus:</strong> ${nombre}<br>` +
+            `<strong>Distancia:</strong> ${calcularDistancia(usuarioLat, usuarioLng, lat, lng).toFixed(2)} km`;
+        document.getElementById('ubicacion-usuario').innerText =
+            usuarioLat ? `${usuarioLat.toFixed(4)}, ${usuarioLng.toFixed(4)}` : 'No disponible';
+        document.getElementById('solicitud-panel').classList.remove('d-none');
+
+        fetch(`/api/buses?empresa=${encodeURIComponent(empresa)}`)
+            .then(response => response.json())
+            .then(data => {
+                const busInfo = data.buses.find(b => b.id == id);
+                if (busInfo && busInfo.ruta_id) {
+                    const ruta = rutasDisponibles.find(r => r.id == busInfo.ruta_id);
+                    if (ruta && ruta.puntos) {
+                        const paradas = ruta.puntos.filter(p => p.es_parada).slice(0, 5);
+                        let html = '<h6 class="mb-2 text-info"><i class="fas fa-map-signs"></i> Próximas paradas:</h6><div class="list-group list-group-flush">';
+                        paradas.forEach(p => {
+                            html += `<div class="list-group-item p-1 border-0 bg-transparent text-light"><small>• <strong>${p.nombre_parada || 'Parada'}</strong></small></div>`;
+                        });
+                        html += '</div>';
+                        document.getElementById('proximas-paradas').innerHTML = html;
+                        document.getElementById('recorrido-panel').classList.remove('d-none');
+                    }
+                    activarChatRuta(busInfo.ruta_id, busInfo.ruta_nombre || 'Ruta');
+                } else {
+                    document.getElementById('recorrido-panel').classList.add('d-none');
+                    desactivarChatRuta();
+                }
+            });
+    }
+
+    function activarChatRuta(rutaId, rutaNombre) {
+        if (chatRutaActual === rutaId) return;
+        chatRutaActual = rutaId;
+        chatUltimoId = 0;
+        document.getElementById('chat-ruta-nombre').innerText = 'Chat: ' + rutaNombre;
+        document.getElementById('chat-ruta-panel').classList.remove('d-none');
+        document.getElementById('chat-ruta-input').disabled = false;
+        document.getElementById('chat-ruta-enviar').disabled = false;
+        document.getElementById('chat-ruta-mensajes').innerHTML = '<div class="text-center text-muted small py-3">Cargando mensajes...</div>';
+        cargarMensajesRuta();
+        if (chatInterval) clearInterval(chatInterval);
+        chatInterval = setInterval(cargarMensajesRuta, 3000);
+        actualizarUsuariosRuta();
+    }
+
+    function desactivarChatRuta() {
+        if (chatRutaActual) {
+            chatRutaActual = null;
+            document.getElementById('chat-ruta-panel').classList.add('d-none');
+            document.getElementById('chat-ruta-input').disabled = true;
+            document.getElementById('chat-ruta-enviar').disabled = true;
+            if (chatInterval) clearInterval(chatInterval);
+        }
+    }
+
+    function cargarMensajesRuta() {
+        if (!chatRutaActual) return;
+        fetch(`/chat/ruta/api/mensajes/${chatRutaActual}?desde=${chatUltimoId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.mensajes.length > 0) {
+                    const container = document.getElementById('chat-ruta-mensajes');
+                    data.mensajes.forEach(msg => {
+                        const div = document.createElement('div');
+                        div.className = 'mensaje-chat';
+                        let colorClass = msg.rol === 'admin' ? 'text-danger' : (msg.rol === 'conductor' ? 'text-info' : 'text-primary');
+                        div.innerHTML = `<small class="text-muted">${msg.fecha}</small> <strong class="${colorClass}">${msg.usuario}:</strong> <span>${msg.mensaje}</span>`;
+                        container.appendChild(div);
+                        chatUltimoId = msg.id;
+                    });
+                    container.scrollTop = container.scrollHeight;
+                }
+            });
+    }
+
+    function enviarMensajeRuta() {
+        if (!chatRutaActual) return;
+        const input = document.getElementById('chat-ruta-input');
+        const mensaje = input.value.trim();
+        if (!mensaje) return;
+        fetch(`/chat/ruta/api/enviar/${chatRutaActual}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mensaje: mensaje })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'ok') {
+                input.value = '';
+                cargarMensajesRuta();
+            }
+        });
+    }
+
+    function actualizarUsuariosRuta() {
+        fetch('/chat/api/usuarios-online')
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('chat-ruta-usuarios').innerText = data.usuarios.length;
+            });
+    }
+
+    function calcularDistancia(lat1, lon1, lat2, lon2) {
+        if (!lat1 || !lon1) return 0;
+        var R = 6371;
+        var dLat = (lat2 - lat1) * Math.PI / 180;
+        var dLon = (lon2 - lon1) * Math.PI / 180;
+        var a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+        var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+        return R * c;
+    }
+
+    function enviarSolicitudParada(event) {
+        if (!busSeleccionado || !usuarioLat || !usuarioLng) {
+            alert('No se puede enviar la solicitud');
+            return;
+        }
+        const btn = event.target;
+        const original = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando...';
+        btn.disabled = true;
+        fetch('/api/solicitar-parada', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                bus_id: busSeleccionado.id,
+                latitud: usuarioLat,
+                longitud: usuarioLng
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById('solicitud-id').innerText = data.solicitud_id;
+            new bootstrap.Modal(document.getElementById('confirmacionModal')).show();
+            setTimeout(() => {
+                document.getElementById('solicitud-panel').classList.add('d-none');
+                btn.innerHTML = original;
+                btn.disabled = false;
+            }, 2000);
+        })
+        .catch(error => {
+            alert("Error al enviar la solicitud.");
+            btn.innerHTML = original;
+            btn.disabled = false;
+        });
+    }
+
+    function cancelarSolicitud() {
+        busSeleccionado = null;
+        document.getElementById('solicitud-panel').classList.add('d-none');
+        document.getElementById('recorrido-panel').classList.add('d-none');
+        desactivarChatRuta();
+    }
+
+    window.addEventListener('beforeunload', function() {
+        if (updateInterval) clearInterval(updateInterval);
+        if (chatInterval) clearInterval(chatInterval);
+    });
+
+    document.getElementById('chat-ruta-enviar').onclick = enviarMensajeRuta;
+    document.getElementById('chat-ruta-input').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') enviarMensajeRuta();
+    });
+</script>
+
+<script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&callback=initMap" async defer></script>
+{% endblock %}

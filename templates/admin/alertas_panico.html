@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2><i class="fas fa-exclamation-triangle text-danger"></i> Alertas de Pánico</h2>
+    
+    <div class="row mt-4">
+        <div class="col-md-3">
+            <div class="card text-white bg-danger">
+                <div class="card-body">
+                    <h5 class="card-title">Activas</h5>
+                    <p class="card-text display-4">{{ alertas|selectattr('atendida', 'equalto', false)|list|length }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-success">
+                <div class="card-body">
+                    <h5 class="card-title">Atendidas</h5>
+                    <p class="card-text display-4">{{ alertas|selectattr('atendida', 'equalto', true)|list|length }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="card mt-4">
+        <div class="card-header bg-danger text-white">
+            <h5 class="mb-0">Historial de Alertas</h5>
+        </div>
+        <div class="card-body">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Fecha</th>
+                        <th>Conductor</th>
+                        <th>Bus</th>
+                        <th>Ubicación</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for alerta in alertas %}
+                    <tr>
+                        <td>#{{ alerta.id }}</td>
+                        <td>{{ alerta.fecha.strftime('%d/%m/%Y %H:%M') }}</td>
+                        <td>{{ alerta.conductor.username }}</td>
+                        <td>{{ alerta.bus.bus_id }} ({{ alerta.bus.placa }})</td>
+                        <td>
+                            <a href="https://www.google.com/maps?q={{ alerta.latitud }},{{ alerta.longitud }}" 
+                               target="_blank" class="btn btn-sm btn-info">
+                                <i class="fas fa-map-marker-alt"></i> Ver
+                            </a>
+                        </td>
+                        <td>
+                            {% if alerta.atendida %}
+                                <span class="badge bg-success">Atendida</span>
+                            {% else %}
+                                <span class="badge bg-danger">ACTIVA</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if not alerta.atendida %}
+                            <button class="btn btn-sm btn-success atender-btn" data-id="{{ alerta.id }}">
+                                <i class="fas fa-check"></i> Atender
+                            </button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para atender alerta -->
+<div class="modal fade" id="atenderModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">Atender Alerta de Pánico</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="atenderForm" method="POST">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="notas" class="form-label">Notas / Acciones tomadas</label>
+                        <textarea class="form-control" id="notas" name="notas" rows="3" required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Marcar como Atendida</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Usar event delegation para manejar los botones dinámicos
+    document.querySelectorAll('.atender-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const id = this.getAttribute('data-id');
+            const form = document.getElementById('atenderForm');
+            form.action = `/admin/alerta-panico/${id}/atender`;
+            new bootstrap.Modal(document.getElementById('atenderModal')).show();
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,337 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-road"></i> Gestión de Rutas</h2>
+        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#rutaModal" onclick="nuevaRuta()">
+            <i class="fas fa-plus"></i> Nueva Ruta
+        </button>
+    </div>
+    
+    <!-- Lista de rutas -->
+    <div class="row">
+        {% for ruta in rutas %}
+        <div class="col-md-6 mb-3">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center" 
+                     style="border-left: 5px solid {% if ruta.color %}{{ ruta.color }}{% else %}#3388ff{% endif %}; background-color: #f8f9fa;">
+                    <h5 class="mb-0">{{ ruta.nombre }}</h5>
+                    <div>
+                        {% if ruta.id is defined %}
+                        <button class="btn btn-sm btn-primary" onclick='editarRuta({{ ruta.id }})'>
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <a href="{{ url_for('admin.eliminar_ruta', ruta_id=ruta.id) }}" 
+                           class="btn btn-sm btn-danger" 
+                           onclick="return confirm('¿Estás seguro de eliminar esta ruta?')">
+                            <i class="fas fa-trash"></i>
+                        </a>
+                        {% else %}
+                        <span class="badge bg-warning">ID no disponible</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="card-body">
+                    <p><strong>Empresa:</strong> {{ ruta.empresa }}</p>
+                    <p><strong>Descripción:</strong> {{ ruta.descripcion or 'Sin descripción' }}</p>
+                    <p><strong>Total puntos:</strong> {{ ruta.puntos|length }}</p>
+                    <p><strong>Paradas:</strong> 
+                        {% set ns = namespace(contador=0) %}
+                        {% for punto in ruta.puntos %}
+                            {% if punto.es_parada %}
+                                {% set ns.contador = ns.contador + 1 %}
+                            {% endif %}
+                        {% endfor %}
+                        {{ ns.contador }}
+                    </p>
+                    <p><strong>Buses asignados:</strong> {{ ruta.buses|length }}</p>
+                    
+                    {% if ruta.puntos %}
+                    <button class="btn btn-sm btn-outline-info" onclick='verRutaMapa({{ ruta.id }})'>
+                        <i class="fas fa-map"></i> Vista previa
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="col-12">
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle"></i> No hay rutas creadas. ¡Crea la primera!
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Modal para crear/editar rutas -->
+<div class="modal fade" id="rutaModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">Nueva Ruta</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('admin.guardar_ruta') }}" method="POST">
+                <div class="modal-body">
+                    <input type="hidden" name="id" id="ruta_id">
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="nombre" class="form-label">Nombre de la ruta *</label>
+                            <input type="text" class="form-control" id="nombre" name="nombre" required 
+                                   placeholder="Ej: Barranquilla - Puerto Colombia">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="empresa" class="form-label">Empresa *</label>
+                            <select class="form-control" id="empresa" name="empresa" required>
+                                <option value="">Seleccione...</option>
+                                <option value="Costa Azul">Costa Azul</option>
+                                <option value="Colombia Caribe">Colombia Caribe</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="descripcion" class="form-label">Descripción</label>
+                        <textarea class="form-control" id="descripcion" name="descripcion" rows="2" 
+                                  placeholder="Describe la ruta..."></textarea>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="color" class="form-label">Color en mapa</label>
+                            <input type="color" class="form-control" id="color" name="color" value="#3388ff">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <div class="form-check mt-4">
+                                <input type="checkbox" class="form-check-input" id="activa" name="activa" checked>
+                                <label class="form-check-label" for="activa">Ruta activa</label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <hr>
+                    <h6 class="mb-3">Puntos de la ruta <small class="text-muted">(en orden de recorrido)</small></h6>
+                    
+                    <div id="puntos-container">
+                        <!-- Los puntos se agregan dinámicamente -->
+                    </div>
+                    
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="agregarPunto()">
+                        <i class="fas fa-plus"></i> Agregar punto
+                    </button>
+                    
+                    <hr>
+                    <div class="alert alert-info small">
+                        <i class="fas fa-info-circle"></i> 
+                        <strong>Ejemplo Barranquilla - Puerto Colombia:</strong><br>
+                        1. Barranquilla (Centro): 10.9878, -74.7889<br>
+                        2. Universidad del Norte: 11.0150, -74.8500<br>
+                        3. Puerto Colombia (Muelle): 11.0080, -74.9500
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar Ruta</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de vista previa del mapa -->
+<div class="modal fade" id="mapaPreviewModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Vista previa de la ruta</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div id="preview-map" style="height: 400px; width: 100%;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let puntoIndex = 0;
+    
+    function nuevaRuta() {
+        document.getElementById('modalTitle').textContent = 'Nueva Ruta';
+        document.getElementById('ruta_id').value = '';
+        document.getElementById('nombre').value = '';
+        document.getElementById('empresa').value = '';
+        document.getElementById('descripcion').value = '';
+        document.getElementById('color').value = '#3388ff';
+        document.getElementById('activa').checked = true;
+        document.getElementById('puntos-container').innerHTML = '';
+        puntoIndex = 0;
+        agregarPunto(); // Agregar un punto por defecto
+        agregarPunto(); // Agregar un segundo punto
+    }
+    
+    function agregarPunto() {
+        const container = document.getElementById('puntos-container');
+        const div = document.createElement('div');
+        div.className = 'row mb-2 punto-item';
+        div.id = `punto-${puntoIndex}`;
+        div.innerHTML = `
+            <div class="col-md-3">
+                <input type="text" class="form-control" name="punto_nombre_${puntoIndex}" 
+                       placeholder="Nombre (opcional)">
+            </div>
+            <div class="col-md-3">
+                <input type="number" step="any" class="form-control" name="punto_lat_${puntoIndex}" 
+                       placeholder="Latitud" required value="10.9878">
+            </div>
+            <div class="col-md-3">
+                <input type="number" step="any" class="form-control" name="punto_lng_${puntoIndex}" 
+                       placeholder="Longitud" required value="-74.7889">
+            </div>
+            <div class="col-md-2">
+                <div class="form-check mt-2">
+                    <input type="checkbox" class="form-check-input" name="punto_parada_${puntoIndex}" id="parada_${puntoIndex}">
+                    <label class="form-check-label" for="parada_${puntoIndex}">Parada</label>
+                </div>
+            </div>
+            <div class="col-md-1">
+                <button type="button" class="btn btn-sm btn-danger" onclick="eliminarPunto(${puntoIndex})">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        `;
+        container.appendChild(div);
+        puntoIndex++;
+    }
+    
+    function eliminarPunto(index) {
+        const elemento = document.getElementById(`punto-${index}`);
+        if (elemento) {
+            elemento.remove();
+        }
+    }
+    
+    function editarRuta(id) {
+        fetch(`/admin/api/ruta/${id}`)
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('modalTitle').textContent = 'Editar Ruta';
+                document.getElementById('ruta_id').value = data.id;
+                document.getElementById('nombre').value = data.nombre;
+                document.getElementById('empresa').value = data.empresa;
+                document.getElementById('descripcion').value = data.descripcion || '';
+                document.getElementById('color').value = data.color;
+                document.getElementById('activa').checked = data.activa;
+                
+                document.getElementById('puntos-container').innerHTML = '';
+                puntoIndex = 0;
+                
+                if (data.puntos && data.puntos.length > 0) {
+                    data.puntos.forEach(punto => {
+                        agregarPunto();
+                        const idx = puntoIndex - 1;
+                        const nombreInput = document.querySelector(`[name="punto_nombre_${idx}"]`);
+                        const latInput = document.querySelector(`[name="punto_lat_${idx}"]`);
+                        const lngInput = document.querySelector(`[name="punto_lng_${idx}"]`);
+                        const paradaCheck = document.querySelector(`[name="punto_parada_${idx}"]`);
+                        
+                        if (nombreInput) nombreInput.value = punto.nombre || '';
+                        if (latInput) latInput.value = punto.lat;
+                        if (lngInput) lngInput.value = punto.lng;
+                        if (paradaCheck) paradaCheck.checked = punto.es_parada;
+                    });
+                } else {
+                    agregarPunto();
+                    agregarPunto();
+                }
+                
+                new bootstrap.Modal(document.getElementById('rutaModal')).show();
+            })
+            .catch(error => {
+                console.error('Error al cargar la ruta:', error);
+                alert('Error al cargar la ruta');
+            });
+    }
+    
+    function verRutaMapa(id) {
+    // Mostrar indicador de carga
+    const btn = event.target;
+    const textoOriginal = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Cargando...';
+    btn.disabled = true;
+    
+    // Obtener datos de la ruta
+    fetch(`/admin/api/ruta/${id}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Error al cargar la ruta');
+            }
+            return response.json();
+        })
+        .then(ruta => {
+            console.log('Ruta cargada:', ruta);
+            
+            // Determinar la empresa
+            const empresa = ruta.empresa;
+            
+            // Guardar la ruta seleccionada en sessionStorage para que el mapa la resalte
+            sessionStorage.setItem('rutaSeleccionada', JSON.stringify({
+                id: ruta.id,
+                puntos: ruta.puntos,
+                color: ruta.color
+            }));
+            
+            // Abrir el mapa de esa empresa en una nueva pestaña
+            window.open(`/mapa/${encodeURIComponent(empresa)}`, '_blank');
+            
+            // Restaurar botón
+            btn.innerHTML = textoOriginal;
+            btn.disabled = false;
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('No se pudo cargar la ruta. Intenta de nuevo.');
+            btn.innerHTML = textoOriginal;
+            btn.disabled = false;
+        });
+}
+    
+    function cargarEjemploBarranquilla() {
+        document.getElementById('puntos-container').innerHTML = '';
+        puntoIndex = 0;
+        
+        const puntosEjemplo = [
+            { nombre: 'Barranquilla Centro', lat: 10.9878, lng: -74.7889, parada: true },
+            { nombre: 'Universidad del Norte', lat: 11.0150, lng: -74.8500, parada: true },
+            { nombre: 'Puerto Colombia Muelle', lat: 11.0080, lng: -74.9500, parada: true },
+            { nombre: 'Punto intermedio', lat: 11.0100, lng: -74.9000, parada: false }
+        ];
+        
+        puntosEjemplo.forEach(p => {
+            agregarPunto();
+            const idx = puntoIndex - 1;
+            const nombreInput = document.querySelector(`[name="punto_nombre_${idx}"]`);
+            const latInput = document.querySelector(`[name="punto_lat_${idx}"]`);
+            const lngInput = document.querySelector(`[name="punto_lng_${idx}"]`);
+            const paradaCheck = document.querySelector(`[name="punto_parada_${idx}"]`);
+            
+            if (nombreInput) nombreInput.value = p.nombre;
+            if (latInput) latInput.value = p.lat;
+            if (lngInput) lngInput.value = p.lng;
+            if (paradaCheck) paradaCheck.checked = p.parada;
+        });
+    }
+</script>
+
+<style>
+.punto-item {
+    padding: 10px;
+    background-color: #f8f9fa;
+    border-radius: 5px;
+    margin-bottom: 10px;
+}
+</style>
+{% endblock %}
